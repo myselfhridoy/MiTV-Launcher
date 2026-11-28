@@ -11,11 +11,13 @@ import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -55,6 +57,7 @@ class MainActivity : Activity() {
 
     private var allApps: List<AppItem> = emptyList()
     private var initialFocusSet = false
+    private var receiverRegistered = false
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -78,7 +81,6 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
-        // Pressing HOME while inside the All Apps Drawer returns cleanly to Home Screen
         if (this::appsDrawerOverlay.isInitialized && appsDrawerOverlay.visibility == View.VISIBLE) {
             closeAllAppsDrawer()
         }
@@ -102,9 +104,12 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        try {
-            unregisterReceiver(packageReceiver)
-        } catch (_: Exception) {
+        if (receiverRegistered) {
+            try {
+                unregisterReceiver(packageReceiver)
+            } catch (_: Throwable) {
+            }
+            receiverRegistered = false
         }
         super.onDestroy()
     }
@@ -143,6 +148,16 @@ class MainActivity : Activity() {
         btnCloseDrawer.setOnClickListener { closeAllAppsDrawer() }
     }
 
+    private fun computeGridColumns(): Int {
+        val dm = resources.displayMetrics
+        val widthDp = dm.widthPixels / dm.density
+        return when {
+            widthDp < 500f -> 3 // Mobile Portrait
+            widthDp < 780f -> 4 // Compact Landscape / Tablet
+            else -> 5           // 720p / 1080p TV Screen
+        }
+    }
+
     private fun setupLists() {
         channelAdapter = ChannelRowAdapter(
             repository = repository,
@@ -162,9 +177,10 @@ class MainActivity : Activity() {
             onAppOptions = { app -> showAppOptionsDialog(app) }
         )
 
-        rvAllAppsGrid.layoutManager = GridLayoutManager(this, 5).apply {
+        val cols = computeGridColumns()
+        rvAllAppsGrid.layoutManager = GridLayoutManager(this, cols).apply {
             isItemPrefetchEnabled = true
-            initialPrefetchItemCount = 10
+            initialPrefetchItemCount = cols * 2
         }
         rvAllAppsGrid.itemAnimator = null
         rvAllAppsGrid.setItemViewCacheSize(25)
@@ -175,28 +191,34 @@ class MainActivity : Activity() {
     private fun refreshApps() {
         repository.loadInstalledAppsAsync(
             onLoaded = { loaded ->
+                if (isFinishing || isDestroyed) return@loadInstalledAppsAsync
                 allApps = loaded
                 prefs.ensureDefaultFavoritesIfFirstRun(loaded)
                 renderAllScreens()
                 if (!initialFocusSet) {
                     initialFocusSet = true
                     rvChannels.post {
-                        focusFirstFavoriteOrAppsButton()
+                        if (!isFinishing && !isDestroyed) {
+                            focusFirstFavoriteOrAppsButton()
+                        }
                     }
                 }
             },
             onPrewarmComplete = {
-                channelAdapter.notifyDataSetChanged()
-                drawerAdapter.notifyDataSetChanged()
+                if (!isFinishing && !isDestroyed) {
+                    channelAdapter.notifyDataSetChanged()
+                    drawerAdapter.notifyDataSetChanged()
+                }
             }
         )
     }
 
     private fun focusFirstFavoriteOrAppsButton() {
+        // Avoid stealing touch mode on mobile phones unless D-Pad / TV non-touch mode is active
+        if (rvChannels.isInTouchMode) return
         val row0 = rvChannels.getChildAt(0) ?: return
-        val strip = row0.findViewById<TvGridRecyclerView?>(R.id.rvRowItems)
-            ?: row0.findViewById<View>(R.id.rvRowItems)
-        if (strip is android.view.ViewGroup && strip.childCount > 0) {
+        val strip = row0.findViewById<ViewGroup>(R.id.rvRowItems)
+        if (strip != null && strip.childCount > 0) {
             val firstCard = strip.getChildAt(0)?.findViewById<View>(R.id.cardRoot)
             if (firstCard != null) {
                 firstCard.requestFocus()
@@ -211,7 +233,6 @@ class MainActivity : Activity() {
         val favApps = prefs.getFavoritePackages().mapNotNull { byPkg[it] }
         val favSet = favApps.map { it.packageName }.toHashSet()
 
-        // Row 2 ("Play Movies & TV"): Recent + Streaming/Video/Media apps in 2:3 Poster Cards!
         val recentApps = prefs.getRecentPackages().mapNotNull { byPkg[it] }
         val mediaPool = LinkedHashMap<String, AppItem>()
         for (r in recentApps) {
@@ -229,7 +250,6 @@ class MainActivity : Activity() {
             }
         }
 
-        // Row 3 ("More Apps"): All remaining installed apps & utilities in 2:3 Poster Cards!
         val moreApps = allApps.filter { !mediaPool.containsKey(it.packageName) }
             .ifEmpty { allApps }
 
@@ -272,18 +292,22 @@ class MainActivity : Activity() {
         appsDrawerOverlay.visibility = View.VISIBLE
         homeContainer.visibility = View.INVISIBLE
         rvAllAppsGrid.scrollToPosition(0)
-        rvAllAppsGrid.post {
-            val firstTile = rvAllAppsGrid.getChildAt(0)?.findViewById<View>(R.id.cardRoot)
-            (firstTile ?: btnCloseDrawer).requestFocus()
+        if (!rvAllAppsGrid.isInTouchMode) {
+            rvAllAppsGrid.post {
+                val firstTile = rvAllAppsGrid.getChildAt(0)?.findViewById<View>(R.id.cardRoot)
+                (firstTile ?: btnCloseDrawer).requestFocus()
+            }
         }
     }
 
     private fun closeAllAppsDrawer() {
         appsDrawerOverlay.visibility = View.GONE
         homeContainer.visibility = View.VISIBLE
-        rvChannels.post {
-            val row0Circle = rvChannels.getChildAt(0)?.findViewById<View>(R.id.btnChannelCircle)
-            (row0Circle ?: btnSearch).requestFocus()
+        if (!rvChannels.isInTouchMode) {
+            rvChannels.post {
+                val row0Circle = rvChannels.getChildAt(0)?.findViewById<View>(R.id.btnChannelCircle)
+                (row0Circle ?: btnSearch).requestFocus()
+            }
         }
     }
 
@@ -304,7 +328,7 @@ class MainActivity : Activity() {
                     startActivity(intent)
                     return
                 }
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
             }
         }
         openAllAppsDrawer()
@@ -341,7 +365,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             ivNetIcon.setImageResource(R.drawable.ic_wifi)
         }
     }
@@ -353,7 +377,7 @@ class MainActivity : Activity() {
             val memInfo = ActivityManager.MemoryInfo()
             am.getMemoryInfo(memInfo)
             "${memInfo.availMem / (1024L * 1024L)} MB Free"
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             "Done"
         }
         Toast.makeText(
@@ -423,7 +447,9 @@ class MainActivity : Activity() {
         }
 
         dialog.show()
-        btnOpen.requestFocus()
+        if (!rvChannels.isInTouchMode) {
+            btnOpen.requestFocus()
+        }
     }
 
     private fun openAppDetails(packageName: String) {
@@ -433,7 +459,7 @@ class MainActivity : Activity() {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             startActivity(intent)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             openSystemSettings()
         }
     }
@@ -469,20 +495,29 @@ class MainActivity : Activity() {
                     startActivity(intent)
                     return
                 }
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
             }
         }
         Toast.makeText(this, "Settings unavailable", Toast.LENGTH_SHORT).show()
     }
 
     private fun registerPackageChanges() {
-        val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_PACKAGE_ADDED)
-            addAction(Intent.ACTION_PACKAGE_REMOVED)
-            addAction(Intent.ACTION_PACKAGE_REPLACED)
-            addDataScheme("package")
+        try {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addAction(Intent.ACTION_PACKAGE_REPLACED)
+                addDataScheme("package")
+            }
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(packageReceiver, filter, Context.RECEIVER_EXPORTED)
+            } else {
+                registerReceiver(packageReceiver, filter)
+            }
+            receiverRegistered = true
+        } catch (_: Throwable) {
+            receiverRegistered = false
         }
-        registerReceiver(packageReceiver, filter)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {

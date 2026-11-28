@@ -56,8 +56,10 @@ class DrawerGridAdapter(
         private val tvAppName: TextView = itemView.findViewById(R.id.tvAppName)
         private val ivFavBadge: ImageView = itemView.findViewById(R.id.ivFavBadge)
 
-        private val studioBg = GradientDrawable().apply {
-            orientation = GradientDrawable.Orientation.TL_BR
+        private val studioBg = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xFF28354A.toInt(), 0xFF192231.toInt())
+        ).apply {
             cornerRadius = 10f * itemView.resources.displayMetrics.density
         }
         private var currentApp: AppItem? = null

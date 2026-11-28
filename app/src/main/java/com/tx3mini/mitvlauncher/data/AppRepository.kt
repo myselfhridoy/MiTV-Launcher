@@ -24,13 +24,12 @@ class AppRepository(private val context: Context) {
 
     private val pm: PackageManager = context.packageManager
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val loaderPool = Executors.newFixedThreadPool(3)
+    private val loaderPool = Executors.newFixedThreadPool(2)
 
-    private val iconBitmapCache = LruCache<String, Bitmap>(140)
+    private val iconBitmapCache = LruCache<String, Bitmap>(160)
     private val bannerBitmapCache = LruCache<String, Bitmap>(80)
     private val noBannerPackages = HashSet<String>()
 
-    // Crisp 16:9 Banner Fallback Palettes
     private val bannerPalettes = arrayOf(
         intArrayOf(0xFF28354A.toInt(), 0xFF192231.toInt()),
         intArrayOf(0xFF3A2029.toInt(), 0xFF1E1722.toInt()),
@@ -40,15 +39,14 @@ class AppRepository(private val context: Context) {
         intArrayOf(0xFF1E3246.toInt(), 0xFF141E2B.toInt())
     )
 
-    // Cinematic 2:3 Vertical Movie-Poster Palettes (Rows 2 & 3)
     private val posterPalettes = arrayOf(
-        intArrayOf(0xFF1E3A5F.toInt(), 0xFF0F172A.toInt()), // Deep Cinema Blue
-        intArrayOf(0xFF4C1D24.toInt(), 0xFF181118.toInt()), // Velvet Crimson
-        intArrayOf(0xFF143D36.toInt(), 0xFF0D1B1E.toInt()), // Emerald Noir
-        intArrayOf(0xFF3B234A.toInt(), 0xFF151221.toInt()), // Cosmic Violet
-        intArrayOf(0xFF4A2C18.toInt(), 0xFF1A1412.toInt()), // Sunset Bronze
-        intArrayOf(0xFF233246.toInt(), 0xFF101622.toInt()), // Steel Slate
-        intArrayOf(0xFF3F1E36.toInt(), 0xFF16111C.toInt())  // Berry Poster
+        intArrayOf(0xFF1E3A5F.toInt(), 0xFF0F172A.toInt()),
+        intArrayOf(0xFF4C1D24.toInt(), 0xFF181118.toInt()),
+        intArrayOf(0xFF143D36.toInt(), 0xFF0D1B1E.toInt()),
+        intArrayOf(0xFF3B234A.toInt(), 0xFF151221.toInt()),
+        intArrayOf(0xFF4A2C18.toInt(), 0xFF1A1412.toInt()),
+        intArrayOf(0xFF233246.toInt(), 0xFF101622.toInt()),
+        intArrayOf(0xFF3F1E36.toInt(), 0xFF16111C.toInt())
     )
 
     fun loadInstalledAppsAsync(
@@ -56,17 +54,21 @@ class AppRepository(private val context: Context) {
         onPrewarmComplete: (() -> Unit)? = null
     ) {
         loaderPool.execute {
-            val apps = queryAllLaunchableApps()
-            mainHandler.post { onLoaded(apps) }
+            try {
+                val apps = queryAllLaunchableApps()
+                mainHandler.post { onLoaded(apps) }
 
-            var newlyDecoded = false
-            for (app in apps) {
-                if (ensureVisualsCachedSync(app)) {
-                    newlyDecoded = true
+                // Pre-warm first 50 apps (covers 100% of TV boxes while staying gentle on phones with 200+ apps!)
+                var newlyDecoded = false
+                for (app in apps.take(50)) {
+                    if (ensureVisualsCachedSync(app)) {
+                        newlyDecoded = true
+                    }
                 }
-            }
-            if (newlyDecoded && onPrewarmComplete != null) {
-                mainHandler.post { onPrewarmComplete() }
+                if (newlyDecoded && onPrewarmComplete != null) {
+                    mainHandler.post { onPrewarmComplete() }
+                }
+            } catch (_: Throwable) {
             }
         }
     }
@@ -80,7 +82,7 @@ class AppRepository(private val context: Context) {
         }
         val leanbackList: List<ResolveInfo> = try {
             pm.queryIntentActivities(leanbackIntent, 0)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             emptyList()
         }
 
@@ -88,7 +90,11 @@ class AppRepository(private val context: Context) {
             val ai = ri.activityInfo ?: continue
             val pkg = ai.packageName ?: continue
             if (pkg == myPkg) continue
-            val label = ri.loadLabel(pm)?.toString()?.trim().takeUnless { it.isNullOrEmpty() } ?: pkg
+            val label = try {
+                ri.loadLabel(pm)?.toString()?.trim()
+            } catch (_: Throwable) {
+                null
+            }.takeUnless { it.isNullOrEmpty() } ?: pkg
             map[pkg] = AppItem(
                 packageName = pkg,
                 activityName = ai.name,
@@ -102,7 +108,7 @@ class AppRepository(private val context: Context) {
         }
         val standardList: List<ResolveInfo> = try {
             pm.queryIntentActivities(standardIntent, 0)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             emptyList()
         }
 
@@ -110,7 +116,11 @@ class AppRepository(private val context: Context) {
             val ai = ri.activityInfo ?: continue
             val pkg = ai.packageName ?: continue
             if (pkg == myPkg || map.containsKey(pkg)) continue
-            val label = ri.loadLabel(pm)?.toString()?.trim().takeUnless { it.isNullOrEmpty() } ?: pkg
+            val label = try {
+                ri.loadLabel(pm)?.toString()?.trim()
+            } catch (_: Throwable) {
+                null
+            }.takeUnless { it.isNullOrEmpty() } ?: pkg
             map[pkg] = AppItem(
                 packageName = pkg,
                 activityName = ai.name,
@@ -171,11 +181,14 @@ class AppRepository(private val context: Context) {
         }
 
         loaderPool.execute {
-            ensureVisualsCachedSync(app)
-            val banner = bannerBitmapCache.get(app.packageName)
-            val icon = iconBitmapCache.get(app.packageName)
-            mainHandler.post {
-                onResult(app.packageName, banner, icon)
+            try {
+                ensureVisualsCachedSync(app)
+                val banner = bannerBitmapCache.get(app.packageName)
+                val icon = iconBitmapCache.get(app.packageName)
+                mainHandler.post {
+                    onResult(app.packageName, banner, icon)
+                }
+            } catch (_: Throwable) {
             }
         }
     }
@@ -184,57 +197,68 @@ class AppRepository(private val context: Context) {
         var changed = false
         val pkg = app.packageName
 
-        if (bannerBitmapCache.get(pkg) == null && !hasKnownNoBanner(pkg)) {
-            val bannerDrawable = tryLoadBanner(app)
-            if (bannerDrawable != null) {
-                val bmp = renderRoundedBannerBitmap(bannerDrawable)
-                bannerBitmapCache.put(pkg, bmp)
-                changed = true
-            } else {
-                synchronized(noBannerPackages) {
-                    noBannerPackages.add(pkg)
+        try {
+            if (bannerBitmapCache.get(pkg) == null && !hasKnownNoBanner(pkg)) {
+                val bannerDrawable = tryLoadBanner(app)
+                val bmp = if (bannerDrawable != null) renderRoundedBannerBitmap(bannerDrawable) else null
+                if (bmp != null) {
+                    bannerBitmapCache.put(pkg, bmp)
+                    changed = true
+                } else {
+                    synchronized(noBannerPackages) {
+                        noBannerPackages.add(pkg)
+                    }
                 }
             }
-        }
 
-        if (iconBitmapCache.get(pkg) == null) {
-            val iconDrawable = tryLoadIcon(app)
-            if (iconDrawable != null) {
-                val bmp = renderIconBitmap(iconDrawable)
-                iconBitmapCache.put(pkg, bmp)
-                changed = true
+            if (iconBitmapCache.get(pkg) == null) {
+                val iconDrawable = tryLoadIcon(app)
+                val bmp = if (iconDrawable != null) renderIconBitmap(iconDrawable) else null
+                if (bmp != null) {
+                    iconBitmapCache.put(pkg, bmp)
+                    changed = true
+                }
             }
+        } catch (_: Throwable) {
         }
 
         return changed
     }
 
-    private fun renderRoundedBannerBitmap(drawable: Drawable): Bitmap {
-        val outW = 320
-        val outH = 180
-        val raw = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
-        val rawCanvas = Canvas(raw)
-        drawable.setBounds(0, 0, outW, outH)
-        drawable.draw(rawCanvas)
+    private fun renderRoundedBannerBitmap(drawable: Drawable): Bitmap? {
+        return try {
+            val outW = 320
+            val outH = 180
+            val raw = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+            val rawCanvas = Canvas(raw)
+            drawable.setBounds(0, 0, outW, outH)
+            drawable.draw(rawCanvas)
 
-        val rounded = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(rounded)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            shader = BitmapShader(raw, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            val rounded = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(rounded)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                shader = BitmapShader(raw, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            }
+            val radius = 16f
+            canvas.drawRoundRect(RectF(0f, 0f, outW.toFloat(), outH.toFloat()), radius, radius, paint)
+            raw.recycle()
+            rounded
+        } catch (_: Throwable) {
+            null
         }
-        val radius = 16f
-        canvas.drawRoundRect(RectF(0f, 0f, outW.toFloat(), outH.toFloat()), radius, radius, paint)
-        raw.recycle()
-        return rounded
     }
 
-    private fun renderIconBitmap(drawable: Drawable): Bitmap {
-        val size = 96
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-        drawable.setBounds(0, 0, size, size)
-        drawable.draw(canvas)
-        return bmp
+    private fun renderIconBitmap(drawable: Drawable): Bitmap? {
+        return try {
+            val size = 96
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            drawable.setBounds(0, 0, size, size)
+            drawable.draw(canvas)
+            bmp
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     private fun tryLoadBanner(app: AppItem): Drawable? {
@@ -242,10 +266,10 @@ class AppRepository(private val context: Context) {
             val comp = ComponentName(app.packageName, app.activityName)
             val actBanner = pm.getActivityInfo(comp, 0).loadBanner(pm)
             actBanner ?: pm.getApplicationInfo(app.packageName, 0).loadBanner(pm)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             try {
                 pm.getApplicationBanner(app.packageName)
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 null
             }
         }
@@ -255,10 +279,10 @@ class AppRepository(private val context: Context) {
         return try {
             val comp = ComponentName(app.packageName, app.activityName)
             pm.getActivityIcon(comp)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             try {
                 pm.getApplicationIcon(app.packageName)
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 null
             }
         }
@@ -274,7 +298,6 @@ class AppRepository(private val context: Context) {
 
     fun launchApp(app: AppItem, prefs: PrefsManager) {
         try {
-            // Allow if user intentionally opens another launcher app from the drawer
             prefs.temporarilyAllowHomePkg(app.packageName)
             prefs.recordLaunchedPackage(app.packageName)
 
@@ -285,7 +308,7 @@ class AppRepository(private val context: Context) {
                 }
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             Toast.makeText(context, "Cannot open ${app.label}", Toast.LENGTH_SHORT).show()
         }
     }

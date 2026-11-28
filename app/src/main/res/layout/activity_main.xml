@@ -20,21 +20,23 @@
         <LinearLayout
             android:id="@+id/headerBar"
             android:layout_width="match_parent"
-            android:layout_height="66dp"
+            android:layout_height="64dp"
             android:clipChildren="false"
             android:clipToPadding="false"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="38dp"
-            android:paddingTop="14dp"
-            android:paddingEnd="40dp"
+            android:paddingStart="20dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="24dp"
             android:paddingBottom="6dp">
 
-            <!-- Assistant Search Trigger -->
+            <!-- Assistant Search Trigger (Responsive on both Portrait Phone & Wide TV) -->
             <LinearLayout
                 android:id="@+id/btnSearch"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="40dp"
+                android:layout_marginEnd="10dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_search_pill_focus"
                 android:clickable="true"
                 android:focusable="true"
@@ -42,29 +44,26 @@
                 android:nextFocusLeft="@id/btnSearch"
                 android:orientation="horizontal"
                 android:paddingStart="10dp"
-                android:paddingEnd="18dp">
+                android:paddingEnd="14dp">
 
                 <ImageView
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_assistant_dots" />
 
                 <TextView
                     android:id="@+id/tvSearchHint"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="14dp"
+                    android:layout_marginStart="12dp"
+                    android:ellipsize="end"
                     android:fontFamily="sans-serif"
+                    android:singleLine="true"
                     android:text="@string/search_hint"
                     android:textColor="#9AA4B2"
                     android:textSize="14sp" />
             </LinearLayout>
-
-            <View
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
 
             <!-- Prominent Lock-Home Pill (Auto-hides once Accessibility or Default Home is ON) -->
             <TextView

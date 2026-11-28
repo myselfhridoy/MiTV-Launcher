@@ -84,8 +84,10 @@ class RowStripAdapter(
         private val tvInsideName: TextView = itemView.findViewById(R.id.tvInsideName)
         private val tvFocusedCaption: TextView = itemView.findViewById(R.id.tvFocusedCaption)
 
-        private val studioBg = GradientDrawable().apply {
-            orientation = GradientDrawable.Orientation.TL_BR
+        private val studioBg = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xFF28354A.toInt(), 0xFF192231.toInt())
+        ).apply {
             cornerRadius = 8f * itemView.resources.displayMetrics.density
         }
         private var currentApp: AppItem? = null
@@ -154,8 +156,10 @@ class RowStripAdapter(
         private val tvPosterTitle: TextView = itemView.findViewById(R.id.tvPosterTitle)
         private val tvPosterCaption: TextView = itemView.findViewById(R.id.tvPosterCaption)
 
-        private val posterBg = GradientDrawable().apply {
-            orientation = GradientDrawable.Orientation.TOP_BOTTOM
+        private val posterBg = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0xFF1E3A5F.toInt(), 0xFF0F172A.toInt())
+        ).apply {
             cornerRadius = 8f * itemView.resources.displayMetrics.density
         }
         private var currentApp: AppItem? = null

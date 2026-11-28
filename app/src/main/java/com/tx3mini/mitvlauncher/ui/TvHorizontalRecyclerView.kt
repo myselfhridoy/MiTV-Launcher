@@ -23,9 +23,10 @@ class TvHorizontalRecyclerView @JvmOverloads constructor(
     }
 
     override fun getChildDrawingOrder(childCount: Int, i: Int): Int {
+        if (i < 0 || i >= childCount) return i
         val focused = focusedChild ?: return i
         val focusedIndex = indexOfChild(focused)
-        if (focusedIndex < 0) return i
+        if (focusedIndex < 0 || focusedIndex >= childCount) return i
         return when {
             i == childCount - 1 -> focusedIndex
             i >= focusedIndex -> i + 1
