@@ -133,11 +133,17 @@ class AppRepository(private val context: Context) {
     }
 
     fun isMediaOrTvApp(app: AppItem): Boolean {
-        if (app.isLeanback) return true
         val text = "${app.packageName} ${app.label}".lowercase()
+        val excludedTools = arrayOf(
+            "vpn", "studio", "cloner", "apk", "split", "auth",
+            "cleaner", "security", "settings", "keyboard", "calculator"
+        )
+        if (excludedTools.any { text.contains(it) }) return false
+        if (app.isLeanback) return true
         val mediaWords = arrayOf(
             "tv", "tube", "video", "movie", "film", "cinema", "netflix",
-            "toffee", "bioscope", "chorki", "hoichoi", "prime", "disney",
+            "toffee", "bioscope", "chorki", "hoichoi", "ayna", "bongo",
+            "tsports", "rabbithole", "jagobd", "prime", "disney",
             "kodi", "vlc", "player", "mxtech", "iptv", "stream", "music",
             "spotify", "youtube", "cast", "plex", "jellyfin", "live"
         )
@@ -155,11 +161,27 @@ class AppRepository(private val context: Context) {
     fun getStudioColors(packageName: String): IntArray {
         val lower = packageName.lowercase()
         return when {
-            lower.contains("netflix") -> intArrayOf(0xFF281215.toInt(), 0xFF140D10.toInt())
-            lower.contains("prime") || lower.contains("amazon") -> intArrayOf(0xFF0E79B2.toInt(), 0xFF0A4D78.toInt())
-            lower.contains("disney") -> intArrayOf(0xFF112454.toInt(), 0xFF0A1433.toInt())
+            lower.contains("youtube") || lower.contains("vending") || lower.contains("chrome") ->
+                intArrayOf(0xFFF8FAFC.toInt(), 0xFFE2E8F0.toInt())
+            lower.contains("netflix") ->
+                intArrayOf(0xFF2B1115.toInt(), 0xFF140B0E.toInt())
+            lower.contains("toffee") ->
+                intArrayOf(0xFF591646.toInt(), 0xFF2B0B24.toInt())
+            lower.contains("bioscope") ->
+                intArrayOf(0xFF10374A.toInt(), 0xFF091D29.toInt())
+            lower.contains("ayna") ->
+                intArrayOf(0xFF0E4235.toInt(), 0xFF08241D.toInt())
+            lower.contains("prime") || lower.contains("amazon") ->
+                intArrayOf(0xFF0E79B2.toInt(), 0xFF0A4D78.toInt())
+            lower.contains("disney") ->
+                intArrayOf(0xFF112454.toInt(), 0xFF0A1433.toInt())
             else -> bannerPalettes[abs(packageName.hashCode()) % bannerPalettes.size]
         }
+    }
+
+    fun isLightStudioCard(packageName: String): Boolean {
+        val lower = packageName.lowercase()
+        return lower.contains("youtube") || lower.contains("vending") || lower.contains("chrome")
     }
 
     fun getPosterColors(packageName: String): IntArray {

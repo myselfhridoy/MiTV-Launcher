@@ -82,6 +82,10 @@ class DrawerGridAdapter(
             currentApp = app
             studioBg.colors = repository.getStudioColors(app.packageName)
             tvAppName.text = app.label
+            tvAppName.setTextColor(
+                if (repository.isLightStudioCard(app.packageName)) 0xFF111827.toInt()
+                else 0xFFF4F7FB.toInt()
+            )
             ivFavBadge.visibility = if (isFav) View.VISIBLE else View.GONE
 
             val fastBanner = repository.getCachedBannerBitmap(app.packageName)

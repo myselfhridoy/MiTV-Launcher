@@ -111,6 +111,10 @@ class RowStripAdapter(
             currentApp = app
             studioBg.colors = repository.getStudioColors(app.packageName)
             tvInsideName.text = app.label
+            tvInsideName.setTextColor(
+                if (repository.isLightStudioCard(app.packageName)) 0xFF111827.toInt()
+                else 0xFFF8FAFC.toInt()
+            )
             tvFocusedCaption.text = app.label
             tvFocusedCaption.alpha = if (cardRoot.isFocused) 1f else 0f
 

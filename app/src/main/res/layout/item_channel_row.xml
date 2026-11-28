@@ -2,22 +2,22 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="10dp"
+    android:layout_marginBottom="6dp"
     android:clipChildren="false"
     android:clipToPadding="false"
     android:gravity="top"
     android:orientation="horizontal"
-    android:paddingStart="24dp">
+    android:paddingStart="20dp">
 
-    <!-- Left Channel Badge (Circular Red "Apps" or White "Play Movies & TV" Icon + Label) -->
+    <!-- Fixed Left Channel Column (Stays 100% uncovered when cards scroll horizontally!) -->
     <LinearLayout
-        android:layout_width="108dp"
+        android:layout_width="104dp"
         android:layout_height="wrap_content"
         android:clipChildren="false"
         android:clipToPadding="false"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:paddingTop="18dp">
+        android:paddingTop="22dp">
 
         <FrameLayout
             android:id="@+id/btnChannelCircle"
@@ -51,19 +51,27 @@
             android:textSize="11.5sp" />
     </LinearLayout>
 
-    <!-- Horizontal Cards Strip -->
-    <com.tx3mini.mitvlauncher.ui.TvHorizontalRecyclerView
-        android:id="@+id/rvRowItems"
+    <!-- Clipping Viewport Wrapper: clips horizontal scroll right before the Left Circle,
+         while internal padding (16dp start, 10dp top) gives focused cards full room to scale 1.10x! -->
+    <FrameLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:overScrollMode="never"
-        android:paddingStart="12dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="36dp"
-        android:paddingBottom="4dp"
-        android:scrollbars="none" />
+        android:clipChildren="true"
+        android:clipToPadding="true">
+
+        <com.tx3mini.mitvlauncher.ui.TvHorizontalRecyclerView
+            android:id="@+id/rvRowItems"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:paddingStart="16dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="36dp"
+            android:paddingBottom="6dp"
+            android:scrollbars="none" />
+    </FrameLayout>
 
 </LinearLayout>

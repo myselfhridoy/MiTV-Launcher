@@ -4,33 +4,32 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_screen_patchwall"
-    android:clipChildren="false"
-    android:clipToPadding="false">
+    android:clipChildren="true"
+    android:clipToPadding="true">
 
-    <!-- LAYER 1: Official Android TV Home Screen (Exact Tanix Screenshot Design) -->
+    <!-- LAYER 1: Official Android TV Home Screen -->
+    <!-- clipChildren="true" ensures rvChannels strictly clips below headerBar on vertical scroll! -->
     <LinearLayout
         android:id="@+id/homeContainer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:clipChildren="false"
-        android:clipToPadding="false"
+        android:clipChildren="true"
+        android:clipToPadding="true"
         android:orientation="vertical">
 
-        <!-- Top Bar: Assistant Dots + Search Hint on Left | Status + Gear + 15:07 Clock on Right -->
+        <!-- Top Bar: Assistant Dots + Search Hint on Left | Status + Gear + 15:41 Clock on Right -->
         <LinearLayout
             android:id="@+id/headerBar"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:clipChildren="false"
-            android:clipToPadding="false"
+            android:layout_height="58dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="20dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="24dp"
-            android:paddingBottom="6dp">
+            android:paddingStart="24dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="28dp"
+            android:paddingBottom="4dp">
 
-            <!-- Assistant Search Trigger (Responsive on both Portrait Phone & Wide TV) -->
+            <!-- Assistant Search Trigger -->
             <LinearLayout
                 android:id="@+id/btnSearch"
                 android:layout_width="0dp"
@@ -82,7 +81,7 @@
                 android:textColor="#FFFFFF"
                 android:textSize="12sp" />
 
-            <!-- Status / RAM Clean Badge (Matches the circular (1) icon in the screenshot) -->
+            <!-- Status / RAM Clean Badge -->
             <FrameLayout
                 android:id="@+id/btnRamBoost"
                 android:layout_width="36dp"
@@ -138,7 +137,7 @@
                     android:src="@drawable/ic_gear_outline" />
             </FrameLayout>
 
-            <!-- Crisp 15:07 Style Clock -->
+            <!-- Crisp 15:41 Style Clock -->
             <TextClock
                 android:id="@+id/textClock"
                 android:layout_width="wrap_content"
@@ -150,7 +149,7 @@
                 android:textSize="20sp" />
         </LinearLayout>
 
-        <!-- Vertical Channel Stream (Row 1: Apps 16:9, Row 2: Media 2:3 Posters, Row 3: More Apps 2:3 Posters) -->
+        <!-- Vertical Channel Stream: clipToPadding="false" allows top focused card scale inside 12dp top padding while parent clips at headerBar! -->
         <com.tx3mini.mitvlauncher.ui.TvGridRecyclerView
             android:id="@+id/rvChannels"
             android:layout_width="match_parent"
@@ -159,30 +158,31 @@
             android:clipChildren="false"
             android:clipToPadding="false"
             android:overScrollMode="never"
-            android:paddingTop="8dp"
+            android:paddingTop="12dp"
             android:paddingBottom="36dp"
             android:scrollbars="none" />
     </LinearLayout>
 
-    <!-- LAYER 2: Fast Full-Screen All Apps Drawer Overlay (Opens when clicking Red "Apps" Circle) -->
+    <!-- LAYER 2: Fast Full-Screen All Apps Drawer Overlay -->
     <LinearLayout
         android:id="@+id/appsDrawerOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="#F50B0E13"
-        android:clipChildren="false"
-        android:clipToPadding="false"
+        android:clipChildren="true"
+        android:clipToPadding="true"
         android:orientation="vertical"
         android:visibility="gone">
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="64dp"
+            android:layout_height="60dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="28dp"
-            android:paddingTop="10dp"
-            android:paddingEnd="32dp">
+            android:paddingStart="24dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="28dp"
+            android:paddingBottom="4dp">
 
             <TextView
                 android:id="@+id/btnCloseDrawer"
@@ -231,7 +231,7 @@
             android:clipToPadding="false"
             android:overScrollMode="never"
             android:paddingStart="22dp"
-            android:paddingTop="8dp"
+            android:paddingTop="12dp"
             android:paddingEnd="22dp"
             android:paddingBottom="32dp"
             android:scrollbars="none" />

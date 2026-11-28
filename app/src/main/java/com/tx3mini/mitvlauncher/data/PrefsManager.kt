@@ -94,9 +94,9 @@ class PrefsManager(context: Context) {
         if (prefs.getBoolean(KEY_INITIALIZED, false) || allApps.isEmpty()) return
 
         val priorityKeywords = listOf(
-            "youtube", "smarttube", "disney", "netflix", "vending",
-            "toffee", "bioscope", "prime", "kodi", "vlc", "mxtech",
-            "chrome", "file"
+            "youtube", "smarttube", "toffee", "bioscope", "ayna",
+            "netflix", "disney", "vending", "prime", "kodi",
+            "vlc", "mxtech", "chrome", "file"
         )
 
         val picked = mutableListOf<String>()
