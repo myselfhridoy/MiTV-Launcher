@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- PatchWall Obsidian Dark Canvas -->
+    <color name="pw_bg_top">#0D111A</color>
+    <color name="pw_bg_mid">#111724</color>
+    <color name="pw_bg_bottom">#080A10</color>
+
+    <!-- Surfaces & Glass Pills -->
+    <color name="pw_surface">#182030</color>
+    <color name="pw_surface_elevated">#212B40</color>
+    <color name="pw_pill_bg">#1E2738</color>
+    <color name="pw_pill_focused">#313F5A</color>
+
+    <!-- Xiaomi Mi TV Brand & Focus Accents -->
+    <color name="mi_orange">#FF6700</color>
+    <color name="mi_orange_soft">#33FF6700</color>
+    <color name="focus_white">#FFFFFF</color>
+    <color name="focus_glow">#4DFFFFFF</color>
+
+    <!-- Typography -->
+    <color name="text_primary">#F4F7FB</color>
+    <color name="text_secondary">#93A1B8</color>
+    <color name="text_muted">#63728A</color>
+
+    <!-- Status Accents -->
+    <color name="status_online">#22C55E</color>
+    <color name="status_offline">#EF4444</color>
+    <color name="transparent">#00000000</color>
+</resources>

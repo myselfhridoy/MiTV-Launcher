@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mi TV Home</string>
+    <string name="brand_patchwall">PatchWall</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_apps">Apps</string>
+    <string name="tab_favorites">Favorites</string>
+    <string name="spotlight_badge">PATCHWALL SPOTLIGHT</string>
+    <string name="spotlight_continue">Press OK to open</string>
+    <string name="card_all_apps_title">All Apps</string>
+    <string name="card_settings_title">System Settings</string>
+    <string name="card_settings_sub">Hold OK: Default Home</string>
+    <string name="section_favorites">My Favorites</string>
+    <string name="section_all_apps">All Applications</string>
+    <string name="hint_long_press">Hold OK / Menu for options</string>
+    <string name="net_wifi">Wi-Fi</string>
+    <string name="net_lan">LAN</string>
+    <string name="net_offline">Offline</string>
+    <string name="opt_open">Open Application</string>
+    <string name="opt_fav_add">Add to Favorites</string>
+    <string name="opt_fav_remove">Remove from Favorites</string>
+    <string name="opt_fav_first">Move to Front of Favorites</string>
+    <string name="opt_app_info">App Info / Uninstall</string>
+    <string name="opt_default_home">Set as Default TV Launcher</string>
+</resources>
