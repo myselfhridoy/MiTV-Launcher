@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build Signed Release & Debug APK
+    name: Build Signed Release APK (v1.1)
     runs-on: ubuntu-latest
 
     steps:
@@ -20,23 +20,20 @@ jobs:
 
       - name: Auto-Extract Project ZIP (Mobile Upload Helper)
         run: |
-          if [ ! -f "settings.gradle.kts" ]; then
-            ZIP_FILE=$(find . -maxdepth 2 -type f -name "*.zip" | head -n 1)
-            if [ -n "$ZIP_FILE" ]; then
-              echo "Mobile ZIP upload detected ($ZIP_FILE). Extracting project..."
-              unzip -o "$ZIP_FILE" -d .
-              # Handle case if zip had a single top-level folder
-              if [ ! -f "settings.gradle.kts" ] && [ -d "MiTV-Launcher-TX3Mini" ]; then
-                cp -rn MiTV-Launcher-TX3Mini/. .
-                rm -rf MiTV-Launcher-TX3Mini
-              fi
-              rm -f "$ZIP_FILE"
-              git config user.name "github-actions[bot]"
-              git config user.email "github-actions[bot]@users.noreply.github.com"
-              git add -A
-              git commit -m "chore: auto-unpack project files for mobile editing" || true
-              git push || true
+          ZIP_FILE=$(find . -maxdepth 2 -type f -name "*.zip" | head -n 1)
+          if [ -n "$ZIP_FILE" ]; then
+            echo "ZIP upload detected ($ZIP_FILE). Extracting & updating project..."
+            unzip -o "$ZIP_FILE" -d .
+            if [ -d "MiTV-Launcher-TX3Mini" ]; then
+              cp -rf MiTV-Launcher-TX3Mini/. .
+              rm -rf MiTV-Launcher-TX3Mini
             fi
+            rm -f "$ZIP_FILE"
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.noreply.github.com"
+            git add -A
+            git commit -m "chore: auto-unpack updated Mi TV Launcher v1.1" || true
+            git push || true
           fi
 
       - name: Set up JDK 17
@@ -50,30 +47,27 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Release & Debug APKs
-        run: gradle assembleRelease assembleDebug --no-daemon --stacktrace
+      - name: Build Signed Release APK
+        run: gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Collect Signed APKs & Write Build Summary
+      - name: Collect Signed APK & Write Summary
         run: |
           mkdir -p dist-apk
           REL_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          DBG_APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
-          cp "$REL_APK" dist-apk/MiTV-Launcher-TX3Mini-Release.apk
-          cp "$DBG_APK" dist-apk/MiTV-Launcher-TX3Mini-Debug.apk
+          cp "$REL_APK" dist-apk/MiTV-Launcher-TX3Mini-v1.1.apk
           ls -lh dist-apk/
           {
-            echo "## Mi TV (PatchWall) Launcher — TX3 Mini Build Ready!"
+            echo "## Mi TV (PatchWall) Launcher v1.1 — TX3 Mini Ready!"
             echo ""
-            echo "| APK File | Size | Purpose |"
+            echo "| File | Size | Notes |"
             echo "|---|---|---|"
-            echo "| \`MiTV-Launcher-TX3Mini-Release.apk\` | **$(du -h dist-apk/MiTV-Launcher-TX3Mini-Release.apk | cut -f1)** | **TX3 Mini-তে ইনস্টল করার জন্য (R8 Shrunk, Ultra-Fast, Android 6.0+)** |"
-            echo "| \`MiTV-Launcher-TX3Mini-Debug.apk\` | $(du -h dist-apk/MiTV-Launcher-TX3Mini-Debug.apk | cut -f1) | ডিবাগ/টেস্টিং ভার্সন |"
+            echo "| \`MiTV-Launcher-TX3Mini-v1.1.apk\` | **$(du -h dist-apk/MiTV-Launcher-TX3Mini-v1.1.apk | cut -f1)** | **60 FPS Sharp Scroll + Default Home Fix (Android 6.0+)** |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload APKs to Workflow Artifacts
+      - name: Upload APK to Workflow Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: MiTV-Launcher-TX3Mini-APK
+          name: MiTV-Launcher-TX3Mini-v1.1-APK
           path: dist-apk/*.apk
           if-no-files-found: error
 
@@ -83,9 +77,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-apk
-          name: "Mi TV PatchWall Launcher (TX3 Mini Edition)"
+          name: "Mi TV PatchWall Launcher v1.1 (TX3 Mini Edition)"
           body: |
-            ### Mi TV (PatchWall) Ultra-Lite Launcher for TX3 Mini
-            - **Minimum Android:** Android 6.0+ (`minSdk 23`, optimized for TX3 Mini Android 7.0+)
-            - **Install File:** Download **`MiTV-Launcher-TX3Mini-Release.apk`** directly onto your TV Box or phone!
+            ### v1.1 Updates
+            - **Default Launcher Fix:** Clean separated `<intent-filter>`s + 1-click Home Popup reset (`FakeHomeActivity` + `RoleManager` + Old Launcher Default Clear + Boot Auto-Start)
+            - **60 FPS Razor-Sharp TV Scroll:** Zero GPU `clipToOutline` FBO passes on Mali-450, pre-warmed bitmap cache, 95ms comfort-zone D-Pad scroll & key-repeat control
           files: dist-apk/*.apk
