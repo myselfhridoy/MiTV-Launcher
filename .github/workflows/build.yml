@@ -1,0 +1,91 @@
+name: Build Mi TV Launcher APK
+
+on:
+  push:
+    branches: [ "*" ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build Signed Release & Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Auto-Extract Project ZIP (Mobile Upload Helper)
+        run: |
+          if [ ! -f "settings.gradle.kts" ]; then
+            ZIP_FILE=$(find . -maxdepth 2 -type f -name "*.zip" | head -n 1)
+            if [ -n "$ZIP_FILE" ]; then
+              echo "Mobile ZIP upload detected ($ZIP_FILE). Extracting project..."
+              unzip -o "$ZIP_FILE" -d .
+              # Handle case if zip had a single top-level folder
+              if [ ! -f "settings.gradle.kts" ] && [ -d "MiTV-Launcher-TX3Mini" ]; then
+                cp -rn MiTV-Launcher-TX3Mini/. .
+                rm -rf MiTV-Launcher-TX3Mini
+              fi
+              rm -f "$ZIP_FILE"
+              git config user.name "github-actions[bot]"
+              git config user.email "github-actions[bot]@users.noreply.github.com"
+              git add -A
+              git commit -m "chore: auto-unpack project files for mobile editing" || true
+              git push || true
+            fi
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Release & Debug APKs
+        run: gradle assembleRelease assembleDebug --no-daemon --stacktrace
+
+      - name: Collect Signed APKs & Write Build Summary
+        run: |
+          mkdir -p dist-apk
+          REL_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          DBG_APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          cp "$REL_APK" dist-apk/MiTV-Launcher-TX3Mini-Release.apk
+          cp "$DBG_APK" dist-apk/MiTV-Launcher-TX3Mini-Debug.apk
+          ls -lh dist-apk/
+          {
+            echo "## Mi TV (PatchWall) Launcher — TX3 Mini Build Ready!"
+            echo ""
+            echo "| APK File | Size | Purpose |"
+            echo "|---|---|---|"
+            echo "| \`MiTV-Launcher-TX3Mini-Release.apk\` | **$(du -h dist-apk/MiTV-Launcher-TX3Mini-Release.apk | cut -f1)** | **TX3 Mini-তে ইনস্টল করার জন্য (R8 Shrunk, Ultra-Fast, Android 6.0+)** |"
+            echo "| \`MiTV-Launcher-TX3Mini-Debug.apk\` | $(du -h dist-apk/MiTV-Launcher-TX3Mini-Debug.apk | cut -f1) | ডিবাগ/টেস্টিং ভার্সন |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APKs to Workflow Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiTV-Launcher-TX3Mini-APK
+          path: dist-apk/*.apk
+          if-no-files-found: error
+
+      - name: Publish Direct APK Download in GitHub Releases
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: "Mi TV PatchWall Launcher (TX3 Mini Edition)"
+          body: |
+            ### Mi TV (PatchWall) Ultra-Lite Launcher for TX3 Mini
+            - **Minimum Android:** Android 6.0+ (`minSdk 23`, optimized for TX3 Mini Android 7.0+)
+            - **Install File:** Download **`MiTV-Launcher-TX3Mini-Release.apk`** directly onto your TV Box or phone!
+          files: dist-apk/*.apk
