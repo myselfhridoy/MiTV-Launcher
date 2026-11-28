@@ -5,11 +5,12 @@
     <string name="tab_home">Home</string>
     <string name="tab_apps">Apps</string>
     <string name="tab_favorites">Favorites</string>
+    <string name="btn_set_default">Set Default</string>
     <string name="spotlight_badge">PATCHWALL SPOTLIGHT</string>
     <string name="spotlight_continue">Press OK to open</string>
     <string name="card_all_apps_title">All Apps</string>
-    <string name="card_settings_title">System Settings</string>
-    <string name="card_settings_sub">Hold OK: Default Home</string>
+    <string name="card_settings_title">Default Home</string>
+    <string name="card_settings_sub">Hold OK: TV Settings</string>
     <string name="section_favorites">My Favorites</string>
     <string name="section_all_apps">All Applications</string>
     <string name="hint_long_press">Hold OK / Menu for options</string>

@@ -1,5 +1,6 @@
 package com.tx3mini.mitvlauncher.ui
 
+import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -19,7 +20,7 @@ class HomeAdapter(
     private val onAppOptions: (AppItem) -> Unit,
     private val onOpenAllAppsTab: () -> Unit,
     private val onOpenSettings: () -> Unit,
-    private val onOpenDefaultHomeChooser: () -> Unit
+    private val onOpenDefaultHomeSetup: () -> Unit
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     enum class TabMode { HOME, APPS, FAVORITES }
@@ -32,6 +33,10 @@ class HomeAdapter(
     }
 
     private val rows = ArrayList<RowItem>()
+
+    init {
+        setHasStableIds(true)
+    }
 
     fun submitData(
         mode: TabMode,
@@ -92,6 +97,15 @@ class HomeAdapter(
         notifyDataSetChanged()
     }
 
+    override fun getItemId(position: Int): Long {
+        return when (val item = rows[position]) {
+            is RowItem.Spotlight -> -100L
+            is RowItem.FavoritesStrip -> -200L
+            is RowItem.SectionHeader -> -300L - item.title.hashCode()
+            is RowItem.AppGridTile -> item.app.packageName.hashCode().toLong()
+        }
+    }
+
     fun getSpanSize(position: Int, maxSpans: Int): Int {
         if (position !in rows.indices) return maxSpans
         return when (rows[position]) {
@@ -148,29 +162,31 @@ class HomeAdapter(
         private val cardAllApps: FrameLayout = itemView.findViewById(R.id.cardHeroAllApps)
         private val tvAllAppsCount: TextView = itemView.findViewById(R.id.tvAllAppsCount)
         private val cardSettings: FrameLayout = itemView.findViewById(R.id.cardHeroSettings)
-        private var boundPkg: String? = null
+        private var currentFeatured: AppItem? = null
 
-        fun bind(data: RowItem.Spotlight) {
-            FocusAnimator.attachCardBehavior(cardHero, cornerRadiusDp = 12f, focusScale = 1.04f) {
-                data.featuredApp?.let { onAppOptions(it) }
+        init {
+            FocusAnimator.attachOnce(cardHero, focusScale = 1.035f) {
+                currentFeatured?.let(onAppOptions)
             }
-            FocusAnimator.attachCardBehavior(cardAllApps, cornerRadiusDp = 12f, focusScale = 1.05f)
-            FocusAnimator.attachCardBehavior(cardSettings, cornerRadiusDp = 12f, focusScale = 1.05f) {
-                onOpenDefaultHomeChooser()
+            FocusAnimator.attachOnce(cardAllApps, focusScale = 1.05f)
+            FocusAnimator.attachOnce(cardSettings, focusScale = 1.05f) {
+                onOpenDefaultHomeSetup()
             }
 
-            tvAllAppsCount.text = "${data.totalAppsCount} Installed"
             cardAllApps.setOnClickListener { onOpenAllAppsTab() }
-
-            cardSettings.setOnClickListener { onOpenSettings() }
+            cardSettings.setOnClickListener { onOpenDefaultHomeSetup() }
             cardSettings.setOnLongClickListener {
-                onOpenDefaultHomeChooser()
+                onOpenSettings()
                 true
             }
+        }
 
+        fun bind(data: RowItem.Spotlight) {
+            tvAllAppsCount.text = "${data.totalAppsCount} Installed"
             val featured = data.featuredApp
+            currentFeatured = featured
+
             if (featured != null) {
-                boundPkg = featured.packageName
                 tvHeroTitle.text = featured.label
                 cardHero.setOnClickListener { onAppClick(featured) }
                 cardHero.setOnLongClickListener {
@@ -178,21 +194,30 @@ class HomeAdapter(
                     true
                 }
 
-                ivHeroBanner.visibility = View.GONE
-                ivHeroIcon.setImageDrawable(repository.getCachedIcon(featured.packageName))
+                val fastBanner = repository.getCachedBannerBitmap(featured.packageName)
+                val fastIcon = repository.getCachedIconBitmap(featured.packageName)
 
-                repository.loadVisualsAsync(featured) { pkg, banner, icon ->
-                    if (boundPkg != pkg) return@loadVisualsAsync
-                    ivHeroIcon.setImageDrawable(icon)
-                    if (banner != null) {
-                        ivHeroBanner.setImageDrawable(banner)
-                        ivHeroBanner.visibility = View.VISIBLE
-                    } else {
-                        ivHeroBanner.visibility = View.GONE
+                ivHeroIcon.setImageBitmap(fastIcon)
+                if (fastBanner != null) {
+                    ivHeroBanner.setImageBitmap(fastBanner)
+                    ivHeroBanner.visibility = View.VISIBLE
+                } else {
+                    ivHeroBanner.visibility = View.GONE
+                }
+
+                if (fastIcon == null || (fastBanner == null && !repository.hasKnownNoBanner(featured.packageName))) {
+                    repository.loadVisualsAsync(featured) { pkg, banner, icon ->
+                        if (currentFeatured?.packageName != pkg) return@loadVisualsAsync
+                        ivHeroIcon.setImageBitmap(icon)
+                        if (banner != null) {
+                            ivHeroBanner.setImageBitmap(banner)
+                            ivHeroBanner.visibility = View.VISIBLE
+                        } else {
+                            ivHeroBanner.visibility = View.GONE
+                        }
                     }
                 }
             } else {
-                boundPkg = null
                 tvHeroTitle.text = "Mi TV PatchWall"
                 ivHeroBanner.visibility = View.GONE
                 ivHeroIcon.setImageResource(R.mipmap.ic_launcher)
@@ -203,7 +228,7 @@ class HomeAdapter(
 
     inner class FavoritesRowHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val tvFavCount: TextView = itemView.findViewById(R.id.tvFavCount)
-        private val rvFavorites: RecyclerView = itemView.findViewById(R.id.rvFavorites)
+        private val rvFavorites: TvHorizontalRecyclerView = itemView.findViewById(R.id.rvFavorites)
         private val favAdapter = AppCardAdapter(repository, onAppClick, onAppOptions)
 
         init {
@@ -211,8 +236,11 @@ class HomeAdapter(
                 itemView.context,
                 LinearLayoutManager.HORIZONTAL,
                 false
-            )
-            rvFavorites.itemAnimator = null
+            ).apply {
+                isItemPrefetchEnabled = true
+                initialPrefetchItemCount = 6
+            }
+            rvFavorites.setItemViewCacheSize(10)
             rvFavorites.adapter = favAdapter
         }
 
@@ -235,63 +263,79 @@ class HomeAdapter(
     inner class GridAppHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val cardRoot: FrameLayout = itemView.findViewById(R.id.cardRoot)
         private val ivBanner: ImageView = itemView.findViewById(R.id.ivBanner)
-        private val tvBannerLabel: TextView = itemView.findViewById(R.id.tvBannerLabel)
         private val layoutFallback: LinearLayout = itemView.findViewById(R.id.layoutIconFallback)
         private val ivIcon: ImageView = itemView.findViewById(R.id.ivIcon)
         private val tvAppName: TextView = itemView.findViewById(R.id.tvAppName)
         private val ivFavBadge: ImageView = itemView.findViewById(R.id.ivFavBadge)
-        private var boundPkg: String? = null
+
+        private val studioBg = GradientDrawable().apply {
+            orientation = GradientDrawable.Orientation.TL_BR
+            cornerRadius = 12f * itemView.resources.displayMetrics.density
+        }
+        private var currentApp: AppItem? = null
+
+        init {
+            cardRoot.background = studioBg
+            FocusAnimator.attachOnce(
+                view = cardRoot,
+                focusScale = 1.075f,
+                onMenuKey = { currentApp?.let(onAppOptions) }
+            )
+            cardRoot.setOnClickListener { currentApp?.let(onAppClick) }
+            cardRoot.setOnLongClickListener {
+                currentApp?.let(onAppOptions)
+                true
+            }
+        }
 
         fun bind(tile: RowItem.AppGridTile) {
             val app = tile.app
-            boundPkg = app.packageName
+            currentApp = app
 
-            val radiusPx = 12f * itemView.resources.displayMetrics.density
-            cardRoot.background = repository.createStudioCardBackground(app.packageName, radiusPx)
-
+            studioBg.colors = repository.getStudioColors(app.packageName)
             tvAppName.text = app.label
-            tvBannerLabel.text = app.label
             ivFavBadge.visibility = if (tile.isFavorite) View.VISIBLE else View.GONE
 
-            FocusAnimator.attachCardBehavior(
-                view = cardRoot,
-                cornerRadiusDp = 12f,
-                focusScale = 1.07f,
-                onMenuKey = { onAppOptions(app) }
-            )
+            val fastBanner = repository.getCachedBannerBitmap(app.packageName)
+            val fastIcon = repository.getCachedIconBitmap(app.packageName)
 
-            cardRoot.setOnClickListener { onAppClick(app) }
-            cardRoot.setOnLongClickListener {
-                onAppOptions(app)
-                true
+            if (fastBanner != null) {
+                ivBanner.setImageBitmap(fastBanner)
+                ivBanner.visibility = View.VISIBLE
+                layoutFallback.visibility = View.GONE
+                return
+            }
+
+            if (fastIcon != null && repository.hasKnownNoBanner(app.packageName)) {
+                ivBanner.visibility = View.GONE
+                layoutFallback.visibility = View.VISIBLE
+                ivIcon.setImageBitmap(fastIcon)
+                return
             }
 
             ivBanner.visibility = View.GONE
-            tvBannerLabel.visibility = View.GONE
             layoutFallback.visibility = View.VISIBLE
-            ivIcon.setImageDrawable(repository.getCachedIcon(app.packageName))
+            ivIcon.setImageBitmap(fastIcon)
 
             repository.loadVisualsAsync(app) { pkg, banner, icon ->
-                if (boundPkg != pkg) return@loadVisualsAsync
+                if (currentApp?.packageName != pkg) return@loadVisualsAsync
                 if (banner != null) {
-                    ivBanner.setImageDrawable(banner)
+                    ivBanner.setImageBitmap(banner)
                     ivBanner.visibility = View.VISIBLE
-                    tvBannerLabel.visibility = View.VISIBLE
                     layoutFallback.visibility = View.GONE
                 } else {
                     ivBanner.visibility = View.GONE
-                    tvBannerLabel.visibility = View.GONE
                     layoutFallback.visibility = View.VISIBLE
-                    ivIcon.setImageDrawable(icon)
+                    ivIcon.setImageBitmap(icon)
                 }
             }
         }
     }
 
     companion object {
-        private const val TYPE_SPOTLIGHT = 0
-        private const val TYPE_FAVORITES = 1
-        private const val TYPE_HEADER = 2
-        private const val TYPE_APP_TILE = 3
+        const val TYPE_SPOTLIGHT = 0
+        const val TYPE_FAVORITES = 1
+        const val TYPE_HEADER = 2
+        const val TYPE_APP_TILE = 3
     }
 }

@@ -39,7 +39,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="9dp"
-            android:layout_marginEnd="20dp"
+            android:layout_marginEnd="18dp"
             android:fontFamily="sans-serif-medium"
             android:letterSpacing="0.03"
             android:text="@string/brand_patchwall"
@@ -58,8 +58,8 @@
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:nextFocusLeft="@id/tabHome"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:text="@string/tab_home"
             android:textColor="@color/text_primary"
             android:textSize="14sp" />
@@ -75,8 +75,8 @@
             android:focusable="true"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:text="@string/tab_apps"
             android:textColor="@color/text_secondary"
             android:textSize="14sp" />
@@ -91,8 +91,8 @@
             android:focusable="true"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:text="@string/tab_favorites"
             android:textColor="@color/text_secondary"
             android:textSize="14sp" />
@@ -101,6 +101,24 @@
             android:layout_width="0dp"
             android:layout_height="1dp"
             android:layout_weight="1" />
+
+        <!-- Visible Mi-Orange Pill shown until Mi TV Home is set as Default Launcher -->
+        <TextView
+            android:id="@+id/btnSetDefault"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/bg_set_default_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="@string/btn_set_default"
+            android:textColor="@color/focus_white"
+            android:textSize="12sp"
+            android:visibility="gone" />
 
         <!-- TX3 Mini Live Free RAM / Quick Cleaner Pill -->
         <LinearLayout
@@ -196,8 +214,8 @@
             android:textSize="20sp" />
     </LinearLayout>
 
-    <!-- Main PatchWall Vertical Stream / 5-Col App Grid -->
-    <androidx.recyclerview.widget.RecyclerView
+    <!-- Sharp 60 FPS TV Stream / 5-Col App Grid -->
+    <com.tx3mini.mitvlauncher.ui.TvGridRecyclerView
         android:id="@+id/rvMain"
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -208,7 +226,7 @@
         android:paddingStart="22dp"
         android:paddingTop="6dp"
         android:paddingEnd="22dp"
-        android:paddingBottom="28dp"
+        android:paddingBottom="32dp"
         android:scrollbars="none" />
 
 </LinearLayout>

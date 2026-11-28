@@ -52,6 +52,14 @@ class PrefsManager(context: Context) {
         prefs.edit().putString(KEY_LAST_LAUNCHED, packageName).apply()
     }
 
+    fun isAutoStartOnBoot(): Boolean {
+        return prefs.getBoolean(KEY_AUTO_BOOT, true)
+    }
+
+    fun setAutoStartOnBoot(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_BOOT, enabled).apply()
+    }
+
     fun ensureDefaultFavoritesIfFirstRun(allApps: List<AppItem>) {
         if (prefs.getBoolean(KEY_INITIALIZED, false) || allApps.isEmpty()) return
 
@@ -91,5 +99,6 @@ class PrefsManager(context: Context) {
         private const val KEY_FAVORITES = "favorite_packages_ordered"
         private const val KEY_LAST_LAUNCHED = "last_launched_pkg"
         private const val KEY_INITIALIZED = "defaults_initialized"
+        private const val KEY_AUTO_BOOT = "auto_start_on_boot"
     }
 }

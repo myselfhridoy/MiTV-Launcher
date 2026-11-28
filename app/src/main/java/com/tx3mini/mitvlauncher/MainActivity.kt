@@ -21,11 +21,12 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.tx3mini.mitvlauncher.data.AppRepository
 import com.tx3mini.mitvlauncher.data.PrefsManager
 import com.tx3mini.mitvlauncher.model.AppItem
 import com.tx3mini.mitvlauncher.ui.HomeAdapter
+import com.tx3mini.mitvlauncher.ui.TvGridRecyclerView
+import com.tx3mini.mitvlauncher.util.DefaultLauncherHelper
 
 class MainActivity : Activity() {
 
@@ -37,13 +38,14 @@ class MainActivity : Activity() {
     private lateinit var tabHome: TextView
     private lateinit var tabApps: TextView
     private lateinit var tabFavorites: TextView
+    private lateinit var btnSetDefault: TextView
     private lateinit var btnRamBoost: LinearLayout
     private lateinit var tvRamInfo: TextView
     private lateinit var btnNetwork: LinearLayout
     private lateinit var ivNetIcon: ImageView
     private lateinit var tvNetLabel: TextView
     private lateinit var btnSettings: FrameLayout
-    private lateinit var rvMain: RecyclerView
+    private lateinit var rvMain: TvGridRecyclerView
 
     private var allApps: List<AppItem> = emptyList()
     private var currentTab: HomeAdapter.TabMode = HomeAdapter.TabMode.HOME
@@ -71,9 +73,17 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        DefaultLauncherHelper.ensureFakeHomeDisabled(this)
         updateSystemStatus()
         if (allApps.isNotEmpty()) {
             renderCurrentTab()
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == DefaultLauncherHelper.REQ_ROLE_HOME) {
+            updateSystemStatus()
         }
     }
 
@@ -89,6 +99,7 @@ class MainActivity : Activity() {
         tabHome = findViewById(R.id.tabHome)
         tabApps = findViewById(R.id.tabApps)
         tabFavorites = findViewById(R.id.tabFavorites)
+        btnSetDefault = findViewById(R.id.btnSetDefault)
         btnRamBoost = findViewById(R.id.btnRamBoost)
         tvRamInfo = findViewById(R.id.tvRamInfo)
         btnNetwork = findViewById(R.id.btnNetwork)
@@ -101,11 +112,12 @@ class MainActivity : Activity() {
         tabApps.setOnClickListener { switchTab(HomeAdapter.TabMode.APPS) }
         tabFavorites.setOnClickListener { switchTab(HomeAdapter.TabMode.FAVORITES) }
 
+        btnSetDefault.setOnClickListener { openDefaultLauncherSetup() }
         btnRamBoost.setOnClickListener { performQuickRamBoost() }
         btnNetwork.setOnClickListener { openWifiOrNetworkSettings() }
         btnSettings.setOnClickListener { openSystemSettings() }
         btnSettings.setOnLongClickListener {
-            openDefaultHomeChooser()
+            openDefaultLauncherSetup()
             true
         }
 
@@ -128,12 +140,14 @@ class MainActivity : Activity() {
             onOpenSettings = {
                 openSystemSettings()
             },
-            onOpenDefaultHomeChooser = {
-                openDefaultHomeChooser()
+            onOpenDefaultHomeSetup = {
+                openDefaultLauncherSetup()
             }
         )
 
         gridLayoutManager = GridLayoutManager(this, spanCount).apply {
+            isItemPrefetchEnabled = true
+            initialPrefetchItemCount = 10
             spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
                 override fun getSpanSize(position: Int): Int {
                     return homeAdapter.getSpanSize(position, spanCount)
@@ -144,28 +158,34 @@ class MainActivity : Activity() {
         rvMain.layoutManager = gridLayoutManager
         rvMain.itemAnimator = null
         rvMain.setHasFixedSize(false)
-        rvMain.setItemViewCacheSize(20)
+        rvMain.setItemViewCacheSize(25)
+        rvMain.recycledViewPool.setMaxRecycledViews(HomeAdapter.TYPE_APP_TILE, 35)
         rvMain.adapter = homeAdapter
     }
 
     private fun refreshApps() {
-        repository.loadInstalledAppsAsync { loaded ->
-            allApps = loaded
-            prefs.ensureDefaultFavoritesIfFirstRun(loaded)
-            renderCurrentTab()
-            if (!initialFocusSet) {
-                initialFocusSet = true
-                rvMain.post {
-                    val firstChild = rvMain.getChildAt(0)
-                    val hero = firstChild?.findViewById<View>(R.id.cardHeroFeatured)
-                    when {
-                        hero != null -> hero.requestFocus()
-                        firstChild != null -> firstChild.requestFocus()
-                        else -> tabHome.requestFocus()
+        repository.loadInstalledAppsAsync(
+            onLoaded = { loaded ->
+                allApps = loaded
+                prefs.ensureDefaultFavoritesIfFirstRun(loaded)
+                renderCurrentTab()
+                if (!initialFocusSet) {
+                    initialFocusSet = true
+                    rvMain.post {
+                        val firstChild = rvMain.getChildAt(0)
+                        val hero = firstChild?.findViewById<View>(R.id.cardHeroFeatured)
+                        when {
+                            hero != null -> hero.requestFocus()
+                            firstChild != null -> firstChild.requestFocus()
+                            else -> tabHome.requestFocus()
+                        }
                     }
                 }
+            },
+            onPrewarmComplete = {
+                homeAdapter.notifyDataSetChanged()
             }
-        }
+        )
     }
 
     private fun switchTab(newTab: HomeAdapter.TabMode) {
@@ -208,6 +228,10 @@ class MainActivity : Activity() {
     }
 
     private fun updateSystemStatus() {
+        // 0. Show prominent "Set Default" pill until Mi TV Home is the active Home Launcher
+        val isDefault = DefaultLauncherHelper.isDefaultLauncher(this)
+        btnSetDefault.visibility = if (isDefault) View.GONE else View.VISIBLE
+
         // 1. Live Free RAM on TX3 Mini
         try {
             val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
@@ -263,14 +287,19 @@ class MainActivity : Activity() {
     }
 
     private fun performQuickRamBoost() {
-        repository.clearMemoryCaches()
         System.gc()
         updateSystemStatus()
         Toast.makeText(
             this,
-            "Memory refreshed • ${tvRamInfo.text}",
+            "RAM optimized • ${tvRamInfo.text}",
             Toast.LENGTH_SHORT
         ).show()
+    }
+
+    private fun openDefaultLauncherSetup() {
+        DefaultLauncherHelper.showSetDefaultDialog(this, prefs) {
+            updateSystemStatus()
+        }
     }
 
     private fun showAppOptionsDialog(app: AppItem) {
@@ -289,7 +318,7 @@ class MainActivity : Activity() {
         tvTitle.text = app.label
         tvPkg.text = app.packageName
         repository.loadVisualsAsync(app) { _, _, icon ->
-            ivIcon.setImageDrawable(icon)
+            ivIcon.setImageBitmap(icon)
         }
 
         val isFav = prefs.isFavorite(app.packageName)
@@ -323,7 +352,7 @@ class MainActivity : Activity() {
 
         btnDefaultHome.setOnClickListener {
             dialog.dismiss()
-            openDefaultHomeChooser()
+            openDefaultLauncherSetup()
         }
 
         dialog.show()
@@ -352,7 +381,6 @@ class MainActivity : Activity() {
     }
 
     private fun openSystemSettings() {
-        // Includes Amlogic DroidLogic TV Settings shortcut used on many TX3 Mini ROMs
         val droidLogicIntent = Intent().apply {
             component = ComponentName(
                 "com.droidlogic.tv.settings",
@@ -366,24 +394,14 @@ class MainActivity : Activity() {
         startFirstWorkingIntent(candidates)
     }
 
-    private fun openDefaultHomeChooser() {
-        val candidates = listOf(
-            Intent(Settings.ACTION_HOME_SETTINGS),
-            Intent(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_HOME)
-                addCategory(Intent.CATEGORY_DEFAULT)
-            },
-            Intent(Settings.ACTION_SETTINGS)
-        )
-        startFirstWorkingIntent(candidates)
-    }
-
     private fun startFirstWorkingIntent(intents: List<Intent>) {
         for (intent in intents) {
             try {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                startActivity(intent)
-                return
+                if (intent.resolveActivity(packageManager) != null) {
+                    startActivity(intent)
+                    return
+                }
             } catch (_: Exception) {
             }
         }
@@ -402,12 +420,11 @@ class MainActivity : Activity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
-            // Never close the Home Launcher when pressing Back on TV remote
             if (currentTab != HomeAdapter.TabMode.HOME) {
                 switchTab(HomeAdapter.TabMode.HOME)
                 tabHome.requestFocus()
             } else {
-                rvMain.smoothScrollToPosition(0)
+                rvMain.scrollToPosition(0)
             }
             return true
         }
@@ -419,7 +436,7 @@ class MainActivity : Activity() {
         if (currentTab != HomeAdapter.TabMode.HOME) {
             switchTab(HomeAdapter.TabMode.HOME)
         } else {
-            rvMain.smoothScrollToPosition(0)
+            rvMain.scrollToPosition(0)
         }
     }
 }

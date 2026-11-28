@@ -1,44 +1,35 @@
 package com.tx3mini.mitvlauncher.ui
 
-import android.graphics.Outline
 import android.view.KeyEvent
 import android.view.View
-import android.view.ViewOutlineProvider
+import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 
+/**
+ * Zero-FBO, Zero-Shadow GPU Focus Scaler for Mali-450 (TX3 Mini).
+ * Avoids clipToOutline offscreen render targets and translationZ dynamic 3D shadows
+ * so scrolling & D-Pad transitions stay locked at 60 FPS.
+ */
 object FocusAnimator {
 
-    private val interpolator = DecelerateInterpolator()
+    private val snappyInterpolator = DecelerateInterpolator(1.8f)
 
-    fun attachCardBehavior(
+    fun attachOnce(
         view: View,
-        cornerRadiusDp: Float = 12f,
-        focusScale: Float = 1.07f,
+        focusScale: Float = 1.075f,
         onMenuKey: (() -> Unit)? = null
     ) {
-        val density = view.resources.displayMetrics.density
-        val radiusPx = cornerRadiusDp * density
-        val elevatedZ = 10f * density
-
-        view.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(v: View, outline: Outline) {
-                if (v.width > 0 && v.height > 0) {
-                    outline.setRoundRect(0, 0, v.width, v.height, radiusPx)
-                }
-            }
-        }
-        view.clipToOutline = true
-
         view.setOnFocusChangeListener { v, hasFocus ->
             v.animate().cancel()
-            val targetScale = if (hasFocus) focusScale else 1.0f
-            val targetZ = if (hasFocus) elevatedZ else 0f
+            if (hasFocus) {
+                (v.parent as? ViewGroup)?.invalidate()
+            }
+            val target = if (hasFocus) focusScale else 1.0f
             v.animate()
-                .scaleX(targetScale)
-                .scaleY(targetScale)
-                .translationZ(targetZ)
-                .setDuration(110L)
-                .setInterpolator(interpolator)
+                .scaleX(target)
+                .scaleY(target)
+                .setDuration(75L)
+                .setInterpolator(snappyInterpolator)
                 .start()
         }
 

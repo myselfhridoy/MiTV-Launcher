@@ -1,5 +1,6 @@
 package com.tx3mini.mitvlauncher.ui
 
+import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -20,10 +21,18 @@ class AppCardAdapter(
 
     private val items = ArrayList<AppItem>()
 
+    init {
+        setHasStableIds(true)
+    }
+
     fun submitList(newItems: List<AppItem>) {
         items.clear()
         items.addAll(newItems)
         notifyDataSetChanged()
+    }
+
+    override fun getItemId(position: Int): Long {
+        return items[position].packageName.hashCode().toLong()
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CardHolder {
@@ -41,51 +50,66 @@ class AppCardAdapter(
     inner class CardHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val cardRoot: FrameLayout = itemView.findViewById(R.id.cardRoot)
         private val ivBanner: ImageView = itemView.findViewById(R.id.ivBanner)
-        private val tvBannerLabel: TextView = itemView.findViewById(R.id.tvBannerLabel)
         private val layoutFallback: LinearLayout = itemView.findViewById(R.id.layoutIconFallback)
         private val ivIcon: ImageView = itemView.findViewById(R.id.ivIcon)
         private val tvAppName: TextView = itemView.findViewById(R.id.tvAppName)
-        private var boundPkg: String? = null
 
-        fun bind(app: AppItem) {
-            boundPkg = app.packageName
-            val radiusPx = 12f * itemView.resources.displayMetrics.density
-            cardRoot.background = repository.createStudioCardBackground(app.packageName, radiusPx)
+        private val studioBg = GradientDrawable().apply {
+            orientation = GradientDrawable.Orientation.TL_BR
+            cornerRadius = 12f * itemView.resources.displayMetrics.density
+        }
+        private var currentApp: AppItem? = null
 
-            tvAppName.text = app.label
-            tvBannerLabel.text = app.label
-
-            FocusAnimator.attachCardBehavior(
+        init {
+            cardRoot.background = studioBg
+            FocusAnimator.attachOnce(
                 view = cardRoot,
-                cornerRadiusDp = 12f,
-                focusScale = 1.07f,
-                onMenuKey = { onAppOptions(app) }
+                focusScale = 1.075f,
+                onMenuKey = { currentApp?.let(onAppOptions) }
             )
-
-            cardRoot.setOnClickListener { onAppClick(app) }
+            cardRoot.setOnClickListener { currentApp?.let(onAppClick) }
             cardRoot.setOnLongClickListener {
-                onAppOptions(app)
+                currentApp?.let(onAppOptions)
                 true
             }
+        }
 
-            // Reset initial placeholder state before async/cached bind
+        fun bind(app: AppItem) {
+            currentApp = app
+            studioBg.colors = repository.getStudioColors(app.packageName)
+            tvAppName.text = app.label
+
+            val fastBanner = repository.getCachedBannerBitmap(app.packageName)
+            val fastIcon = repository.getCachedIconBitmap(app.packageName)
+
+            if (fastBanner != null) {
+                ivBanner.setImageBitmap(fastBanner)
+                ivBanner.visibility = View.VISIBLE
+                layoutFallback.visibility = View.GONE
+                return
+            }
+
+            if (fastIcon != null && repository.hasKnownNoBanner(app.packageName)) {
+                ivBanner.visibility = View.GONE
+                layoutFallback.visibility = View.VISIBLE
+                ivIcon.setImageBitmap(fastIcon)
+                return
+            }
+
             ivBanner.visibility = View.GONE
-            tvBannerLabel.visibility = View.GONE
             layoutFallback.visibility = View.VISIBLE
-            ivIcon.setImageDrawable(repository.getCachedIcon(app.packageName))
+            ivIcon.setImageBitmap(fastIcon)
 
             repository.loadVisualsAsync(app) { pkg, banner, icon ->
-                if (boundPkg != pkg) return@loadVisualsAsync
+                if (currentApp?.packageName != pkg) return@loadVisualsAsync
                 if (banner != null) {
-                    ivBanner.setImageDrawable(banner)
+                    ivBanner.setImageBitmap(banner)
                     ivBanner.visibility = View.VISIBLE
-                    tvBannerLabel.visibility = View.VISIBLE
                     layoutFallback.visibility = View.GONE
                 } else {
                     ivBanner.visibility = View.GONE
-                    tvBannerLabel.visibility = View.GONE
                     layoutFallback.visibility = View.VISIBLE
-                    ivIcon.setImageDrawable(icon)
+                    ivIcon.setImageBitmap(icon)
                 }
             }
         }
