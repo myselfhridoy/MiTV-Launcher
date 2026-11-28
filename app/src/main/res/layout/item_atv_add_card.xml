@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="104dp"
+    android:layout_height="122dp"
+    android:layout_marginTop="4dp"
+    android:layout_marginEnd="14dp"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:gravity="center_horizontal"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:id="@+id/cardAddRoot"
+        android:layout_width="104dp"
+        android:layout_height="92dp"
+        android:background="@drawable/bg_card_surface"
+        android:clickable="true"
+        android:focusable="true"
+        android:foreground="@drawable/bg_poster_focus_border">
+
+        <ImageView
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_plus_white" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/tvAddCaption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="7dp"
+        android:alpha="0"
+        android:gravity="center"
+        android:singleLine="true"
+        android:text="All Apps"
+        android:textColor="#F1F5F9"
+        android:textSize="12sp" />
+
+</LinearLayout>

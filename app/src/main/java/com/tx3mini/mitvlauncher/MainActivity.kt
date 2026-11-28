@@ -13,6 +13,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
@@ -21,10 +22,13 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.tx3mini.mitvlauncher.data.AppRepository
 import com.tx3mini.mitvlauncher.data.PrefsManager
 import com.tx3mini.mitvlauncher.model.AppItem
-import com.tx3mini.mitvlauncher.ui.HomeAdapter
+import com.tx3mini.mitvlauncher.ui.ChannelRowAdapter
+import com.tx3mini.mitvlauncher.ui.DrawerGridAdapter
+import com.tx3mini.mitvlauncher.ui.RowStripAdapter
 import com.tx3mini.mitvlauncher.ui.TvGridRecyclerView
 import com.tx3mini.mitvlauncher.util.DefaultLauncherHelper
 
@@ -32,23 +36,24 @@ class MainActivity : Activity() {
 
     private lateinit var repository: AppRepository
     private lateinit var prefs: PrefsManager
-    private lateinit var homeAdapter: HomeAdapter
-    private lateinit var gridLayoutManager: GridLayoutManager
+    private lateinit var channelAdapter: ChannelRowAdapter
+    private lateinit var drawerAdapter: DrawerGridAdapter
 
-    private lateinit var tabHome: TextView
-    private lateinit var tabApps: TextView
-    private lateinit var tabFavorites: TextView
+    private lateinit var homeContainer: LinearLayout
+    private lateinit var appsDrawerOverlay: LinearLayout
+    private lateinit var btnSearch: LinearLayout
     private lateinit var btnSetDefault: TextView
-    private lateinit var btnRamBoost: LinearLayout
-    private lateinit var tvRamInfo: TextView
-    private lateinit var btnNetwork: LinearLayout
+    private lateinit var btnRamBoost: FrameLayout
+    private lateinit var btnNetwork: FrameLayout
     private lateinit var ivNetIcon: ImageView
-    private lateinit var tvNetLabel: TextView
     private lateinit var btnSettings: FrameLayout
-    private lateinit var rvMain: TvGridRecyclerView
+    private lateinit var rvChannels: TvGridRecyclerView
+
+    private lateinit var btnCloseDrawer: TextView
+    private lateinit var tvDrawerTitle: TextView
+    private lateinit var rvAllAppsGrid: TvGridRecyclerView
 
     private var allApps: List<AppItem> = emptyList()
-    private var currentTab: HomeAdapter.TabMode = HomeAdapter.TabMode.HOME
     private var initialFocusSet = false
 
     private val packageReceiver = object : BroadcastReceiver() {
@@ -65,18 +70,27 @@ class MainActivity : Activity() {
         repository = AppRepository(applicationContext)
         prefs = PrefsManager(applicationContext)
 
-        bindHeaderViews()
-        setupRecyclerView()
+        bindViews()
+        setupLists()
         registerPackageChanges()
         refreshApps()
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        // Pressing HOME while inside the All Apps Drawer returns cleanly to Home Screen
+        if (this::appsDrawerOverlay.isInitialized && appsDrawerOverlay.visibility == View.VISIBLE) {
+            closeAllAppsDrawer()
+        }
     }
 
     override fun onResume() {
         super.onResume()
         DefaultLauncherHelper.ensureFakeHomeDisabled(this)
+        prefs.clearTemporaryHomeAllow()
         updateSystemStatus()
         if (allApps.isNotEmpty()) {
-            renderCurrentTab()
+            renderAllScreens()
         }
     }
 
@@ -95,25 +109,30 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun bindHeaderViews() {
-        tabHome = findViewById(R.id.tabHome)
-        tabApps = findViewById(R.id.tabApps)
-        tabFavorites = findViewById(R.id.tabFavorites)
+    private fun bindViews() {
+        homeContainer = findViewById(R.id.homeContainer)
+        appsDrawerOverlay = findViewById(R.id.appsDrawerOverlay)
+        btnSearch = findViewById(R.id.btnSearch)
         btnSetDefault = findViewById(R.id.btnSetDefault)
         btnRamBoost = findViewById(R.id.btnRamBoost)
-        tvRamInfo = findViewById(R.id.tvRamInfo)
         btnNetwork = findViewById(R.id.btnNetwork)
         ivNetIcon = findViewById(R.id.ivNetIcon)
-        tvNetLabel = findViewById(R.id.tvNetLabel)
         btnSettings = findViewById(R.id.btnSettings)
-        rvMain = findViewById(R.id.rvMain)
+        rvChannels = findViewById(R.id.rvChannels)
 
-        tabHome.setOnClickListener { switchTab(HomeAdapter.TabMode.HOME) }
-        tabApps.setOnClickListener { switchTab(HomeAdapter.TabMode.APPS) }
-        tabFavorites.setOnClickListener { switchTab(HomeAdapter.TabMode.FAVORITES) }
+        btnCloseDrawer = findViewById(R.id.btnCloseDrawer)
+        tvDrawerTitle = findViewById(R.id.tvDrawerTitle)
+        rvAllAppsGrid = findViewById(R.id.rvAllAppsGrid)
 
+        btnSearch.setOnClickListener { triggerSearchOrOpenDrawer() }
         btnSetDefault.setOnClickListener { openDefaultLauncherSetup() }
+
         btnRamBoost.setOnClickListener { performQuickRamBoost() }
+        btnRamBoost.setOnLongClickListener {
+            openDefaultLauncherSetup()
+            true
+        }
+
         btnNetwork.setOnClickListener { openWifiOrNetworkSettings() }
         btnSettings.setOnClickListener { openSystemSettings() }
         btnSettings.setOnLongClickListener {
@@ -121,46 +140,36 @@ class MainActivity : Activity() {
             true
         }
 
-        updateTabHighlight()
+        btnCloseDrawer.setOnClickListener { closeAllAppsDrawer() }
     }
 
-    private fun setupRecyclerView() {
-        val spanCount = 5
-        homeAdapter = HomeAdapter(
+    private fun setupLists() {
+        channelAdapter = ChannelRowAdapter(
             repository = repository,
-            onAppClick = { app ->
-                repository.launchApp(app, prefs)
-            },
-            onAppOptions = { app ->
-                showAppOptionsDialog(app)
-            },
-            onOpenAllAppsTab = {
-                switchTab(HomeAdapter.TabMode.APPS)
-            },
-            onOpenSettings = {
-                openSystemSettings()
-            },
-            onOpenDefaultHomeSetup = {
-                openDefaultLauncherSetup()
-            }
+            onAppClick = { app -> repository.launchApp(app, prefs) },
+            onAppOptions = { app -> showAppOptionsDialog(app) },
+            onOpenAllAppsDrawer = { openAllAppsDrawer() }
         )
 
-        gridLayoutManager = GridLayoutManager(this, spanCount).apply {
+        rvChannels.layoutManager = LinearLayoutManager(this, LinearLayoutManager.VERTICAL, false)
+        rvChannels.itemAnimator = null
+        rvChannels.setItemViewCacheSize(6)
+        rvChannels.adapter = channelAdapter
+
+        drawerAdapter = DrawerGridAdapter(
+            repository = repository,
+            onAppClick = { app -> repository.launchApp(app, prefs) },
+            onAppOptions = { app -> showAppOptionsDialog(app) }
+        )
+
+        rvAllAppsGrid.layoutManager = GridLayoutManager(this, 5).apply {
             isItemPrefetchEnabled = true
             initialPrefetchItemCount = 10
-            spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-                override fun getSpanSize(position: Int): Int {
-                    return homeAdapter.getSpanSize(position, spanCount)
-                }
-            }
         }
-
-        rvMain.layoutManager = gridLayoutManager
-        rvMain.itemAnimator = null
-        rvMain.setHasFixedSize(false)
-        rvMain.setItemViewCacheSize(25)
-        rvMain.recycledViewPool.setMaxRecycledViews(HomeAdapter.TYPE_APP_TILE, 35)
-        rvMain.adapter = homeAdapter
+        rvAllAppsGrid.itemAnimator = null
+        rvAllAppsGrid.setItemViewCacheSize(25)
+        rvAllAppsGrid.recycledViewPool.setMaxRecycledViews(0, 35)
+        rvAllAppsGrid.adapter = drawerAdapter
     }
 
     private fun refreshApps() {
@@ -168,100 +177,155 @@ class MainActivity : Activity() {
             onLoaded = { loaded ->
                 allApps = loaded
                 prefs.ensureDefaultFavoritesIfFirstRun(loaded)
-                renderCurrentTab()
+                renderAllScreens()
                 if (!initialFocusSet) {
                     initialFocusSet = true
-                    rvMain.post {
-                        val firstChild = rvMain.getChildAt(0)
-                        val hero = firstChild?.findViewById<View>(R.id.cardHeroFeatured)
-                        when {
-                            hero != null -> hero.requestFocus()
-                            firstChild != null -> firstChild.requestFocus()
-                            else -> tabHome.requestFocus()
-                        }
+                    rvChannels.post {
+                        focusFirstFavoriteOrAppsButton()
                     }
                 }
             },
             onPrewarmComplete = {
-                homeAdapter.notifyDataSetChanged()
+                channelAdapter.notifyDataSetChanged()
+                drawerAdapter.notifyDataSetChanged()
             }
         )
     }
 
-    private fun switchTab(newTab: HomeAdapter.TabMode) {
-        if (currentTab == newTab) {
-            rvMain.scrollToPosition(0)
-            return
+    private fun focusFirstFavoriteOrAppsButton() {
+        val row0 = rvChannels.getChildAt(0) ?: return
+        val strip = row0.findViewById<TvGridRecyclerView?>(R.id.rvRowItems)
+            ?: row0.findViewById<View>(R.id.rvRowItems)
+        if (strip is android.view.ViewGroup && strip.childCount > 0) {
+            val firstCard = strip.getChildAt(0)?.findViewById<View>(R.id.cardRoot)
+            if (firstCard != null) {
+                firstCard.requestFocus()
+                return
+            }
         }
-        currentTab = newTab
-        updateTabHighlight()
-        renderCurrentTab()
-        rvMain.scrollToPosition(0)
+        row0.findViewById<View>(R.id.btnChannelCircle)?.requestFocus()
     }
 
-    private fun updateTabHighlight() {
-        tabHome.isSelected = currentTab == HomeAdapter.TabMode.HOME
-        tabApps.isSelected = currentTab == HomeAdapter.TabMode.APPS
-        tabFavorites.isSelected = currentTab == HomeAdapter.TabMode.FAVORITES
-
-        val activeColor = resources.getColor(R.color.text_primary, theme)
-        val inactiveColor = resources.getColor(R.color.text_secondary, theme)
-
-        tabHome.setTextColor(if (tabHome.isSelected) activeColor else inactiveColor)
-        tabApps.setTextColor(if (tabApps.isSelected) activeColor else inactiveColor)
-        tabFavorites.setTextColor(if (tabFavorites.isSelected) activeColor else inactiveColor)
-    }
-
-    private fun renderCurrentTab() {
+    private fun renderAllScreens() {
         val byPkg = allApps.associateBy { it.packageName }
         val favApps = prefs.getFavoritePackages().mapNotNull { byPkg[it] }
-        val featuredApp = prefs.getLastLaunchedPackage()?.let { byPkg[it] }
-            ?: favApps.firstOrNull()
-            ?: allApps.firstOrNull()
+        val favSet = favApps.map { it.packageName }.toHashSet()
 
-        homeAdapter.submitData(
-            mode = currentTab,
-            allApps = allApps,
-            favoriteApps = favApps,
-            featuredApp = featuredApp
+        // Row 2 ("Play Movies & TV"): Recent + Streaming/Video/Media apps in 2:3 Poster Cards!
+        val recentApps = prefs.getRecentPackages().mapNotNull { byPkg[it] }
+        val mediaPool = LinkedHashMap<String, AppItem>()
+        for (r in recentApps) {
+            mediaPool[r.packageName] = r
+        }
+        for (app in allApps) {
+            if (repository.isMediaOrTvApp(app)) {
+                mediaPool[app.packageName] = app
+            }
+        }
+        if (mediaPool.size < 6) {
+            for (app in allApps) {
+                mediaPool[app.packageName] = app
+                if (mediaPool.size >= 8) break
+            }
+        }
+
+        // Row 3 ("More Apps"): All remaining installed apps & utilities in 2:3 Poster Cards!
+        val moreApps = allApps.filter { !mediaPool.containsKey(it.packageName) }
+            .ifEmpty { allApps }
+
+        val rows = listOf(
+            ChannelRowAdapter.ChannelRow(
+                id = 1L,
+                title = getString(R.string.row_apps),
+                circleBgRes = R.drawable.bg_red_circle_selector,
+                iconRes = R.drawable.ic_grid_3x3_white,
+                cardStyle = RowStripAdapter.CardStyle.BANNER_16_9,
+                showAddTile = true,
+                apps = favApps
+            ),
+            ChannelRowAdapter.ChannelRow(
+                id = 2L,
+                title = getString(R.string.row_media),
+                circleBgRes = R.drawable.bg_white_circle_selector,
+                iconRes = R.drawable.ic_play_clapper_red,
+                cardStyle = RowStripAdapter.CardStyle.POSTER_2_3,
+                showAddTile = false,
+                apps = mediaPool.values.toList()
+            ),
+            ChannelRowAdapter.ChannelRow(
+                id = 3L,
+                title = getString(R.string.row_more_apps),
+                circleBgRes = R.drawable.bg_white_circle_selector,
+                iconRes = R.drawable.ic_layers_red,
+                cardStyle = RowStripAdapter.CardStyle.POSTER_2_3,
+                showAddTile = false,
+                apps = moreApps
+            )
         )
+
+        channelAdapter.submitChannels(rows)
+        drawerAdapter.submitData(allApps, favSet)
+        tvDrawerTitle.text = "All Applications (${allApps.size})"
+    }
+
+    private fun openAllAppsDrawer() {
+        appsDrawerOverlay.visibility = View.VISIBLE
+        homeContainer.visibility = View.INVISIBLE
+        rvAllAppsGrid.scrollToPosition(0)
+        rvAllAppsGrid.post {
+            val firstTile = rvAllAppsGrid.getChildAt(0)?.findViewById<View>(R.id.cardRoot)
+            (firstTile ?: btnCloseDrawer).requestFocus()
+        }
+    }
+
+    private fun closeAllAppsDrawer() {
+        appsDrawerOverlay.visibility = View.GONE
+        homeContainer.visibility = View.VISIBLE
+        rvChannels.post {
+            val row0Circle = rvChannels.getChildAt(0)?.findViewById<View>(R.id.btnChannelCircle)
+            (row0Circle ?: btnSearch).requestFocus()
+        }
+    }
+
+    private fun triggerSearchOrOpenDrawer() {
+        val searchCandidates = listOf(
+            Intent(Intent.ACTION_SEARCH_LONG_PRESS),
+            Intent(RecognizerIntent.ACTION_WEB_SEARCH).apply {
+                putExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+                )
+            }
+        )
+        for (intent in searchCandidates) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (intent.resolveActivity(packageManager) != null) {
+                    startActivity(intent)
+                    return
+                }
+            } catch (_: Exception) {
+            }
+        }
+        openAllAppsDrawer()
     }
 
     private fun updateSystemStatus() {
-        // 0. Show prominent "Set Default" pill until Mi TV Home is the active Home Launcher
-        val isDefault = DefaultLauncherHelper.isDefaultLauncher(this)
-        btnSetDefault.visibility = if (isDefault) View.GONE else View.VISIBLE
+        val isSecured = DefaultLauncherHelper.isHomeFullySecured(this)
+        btnSetDefault.visibility = if (isSecured) View.GONE else View.VISIBLE
 
-        // 1. Live Free RAM on TX3 Mini
-        try {
-            val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            val memInfo = ActivityManager.MemoryInfo()
-            am.getMemoryInfo(memInfo)
-            val availMb = memInfo.availMem / (1024L * 1024L)
-            tvRamInfo.text = "${availMb}MB Free"
-        } catch (_: Exception) {
-            tvRamInfo.text = "Boost"
-        }
-
-        // 2. Network Status (LAN Ethernet vs Wi-Fi vs Offline)
         try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val activeNet = cm.activeNetwork
             val caps = if (activeNet != null) cm.getNetworkCapabilities(activeNet) else null
 
             when {
-                caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> {
+                caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ->
                     ivNetIcon.setImageResource(R.drawable.ic_ethernet)
-                    tvNetLabel.setText(R.string.net_lan)
-                }
-                caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> {
+                caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ->
                     ivNetIcon.setImageResource(R.drawable.ic_wifi)
-                    tvNetLabel.setText(R.string.net_wifi)
-                }
-                caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) -> {
+                caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ->
                     ivNetIcon.setImageResource(R.drawable.ic_wifi)
-                    tvNetLabel.setText(R.string.net_wifi)
-                }
                 else -> {
                     @Suppress("DEPRECATION")
                     val legacyInfo = cm.activeNetworkInfo
@@ -269,29 +333,32 @@ class MainActivity : Activity() {
                     if (legacyInfo != null && legacyInfo.isConnected) {
                         if (legacyInfo.type == ConnectivityManager.TYPE_ETHERNET) {
                             ivNetIcon.setImageResource(R.drawable.ic_ethernet)
-                            tvNetLabel.setText(R.string.net_lan)
                         } else {
                             ivNetIcon.setImageResource(R.drawable.ic_wifi)
-                            tvNetLabel.setText(R.string.net_wifi)
                         }
                     } else {
                         ivNetIcon.setImageResource(R.drawable.ic_offline)
-                        tvNetLabel.setText(R.string.net_offline)
                     }
                 }
             }
         } catch (_: Exception) {
             ivNetIcon.setImageResource(R.drawable.ic_wifi)
-            tvNetLabel.setText(R.string.net_wifi)
         }
     }
 
     private fun performQuickRamBoost() {
         System.gc()
-        updateSystemStatus()
+        val ramStr = try {
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val memInfo = ActivityManager.MemoryInfo()
+            am.getMemoryInfo(memInfo)
+            "${memInfo.availMem / (1024L * 1024L)} MB Free"
+        } catch (_: Exception) {
+            "Done"
+        }
         Toast.makeText(
             this,
-            "RAM optimized • ${tvRamInfo.text}",
+            "Memory cleaned • $ramStr (Hold OK for Home Lock)",
             Toast.LENGTH_SHORT
         ).show()
     }
@@ -333,16 +400,16 @@ class MainActivity : Activity() {
         btnFavToggle.setOnClickListener {
             val added = prefs.toggleFavorite(app.packageName)
             dialog.dismiss()
-            renderCurrentTab()
-            val msg = if (added) "Added to Favorites" else "Removed from Favorites"
+            renderAllScreens()
+            val msg = if (added) "Pinned to Apps row" else "Removed from Apps row"
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
         }
 
         btnFavFirst.setOnClickListener {
             prefs.moveFavoriteToFront(app.packageName)
             dialog.dismiss()
-            renderCurrentTab()
-            Toast.makeText(this, "Moved to front of Favorites", Toast.LENGTH_SHORT).show()
+            renderAllScreens()
+            Toast.makeText(this, "Moved to front of Apps row", Toast.LENGTH_SHORT).show()
         }
 
         btnAppInfo.setOnClickListener {
@@ -420,11 +487,11 @@ class MainActivity : Activity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
-            if (currentTab != HomeAdapter.TabMode.HOME) {
-                switchTab(HomeAdapter.TabMode.HOME)
-                tabHome.requestFocus()
+            if (appsDrawerOverlay.visibility == View.VISIBLE) {
+                closeAllAppsDrawer()
             } else {
-                rvMain.scrollToPosition(0)
+                rvChannels.scrollToPosition(0)
+                focusFirstFavoriteOrAppsButton()
             }
             return true
         }
@@ -433,10 +500,10 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (currentTab != HomeAdapter.TabMode.HOME) {
-            switchTab(HomeAdapter.TabMode.HOME)
+        if (appsDrawerOverlay.visibility == View.VISIBLE) {
+            closeAllAppsDrawer()
         } else {
-            rvMain.scrollToPosition(0)
+            rvChannels.scrollToPosition(0)
         }
     }
 }

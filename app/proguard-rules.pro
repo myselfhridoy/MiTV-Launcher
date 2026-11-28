@@ -2,6 +2,7 @@
 -keep class com.tx3mini.mitvlauncher.MainActivity { *; }
 -keep class com.tx3mini.mitvlauncher.FakeHomeActivity { *; }
 -keep class com.tx3mini.mitvlauncher.BootReceiver { *; }
+-keep class com.tx3mini.mitvlauncher.HomeInterceptorService { *; }
 -keep class com.tx3mini.mitvlauncher.ui.TvGridRecyclerView { *; }
 -keep class com.tx3mini.mitvlauncher.ui.TvHorizontalRecyclerView { *; }
 -keep class com.tx3mini.mitvlauncher.util.DefaultLauncherHelper$Api29RoleHelper { *; }

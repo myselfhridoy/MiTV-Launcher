@@ -44,12 +44,42 @@ class PrefsManager(context: Context) {
         }
     }
 
-    fun getLastLaunchedPackage(): String? {
-        return prefs.getString(KEY_LAST_LAUNCHED, null)
+    fun recordLaunchedPackage(packageName: String) {
+        val recent = getRecentPackages().toMutableList()
+        recent.remove(packageName)
+        recent.add(0, packageName)
+        val trimmed = recent.take(10)
+        prefs.edit()
+            .putString(KEY_RECENT_LIST, trimmed.joinToString("|"))
+            .putString(KEY_LAST_LAUNCHED, packageName)
+            .apply()
     }
 
-    fun setLastLaunchedPackage(packageName: String) {
-        prefs.edit().putString(KEY_LAST_LAUNCHED, packageName).apply()
+    fun getRecentPackages(): List<String> {
+        val raw = prefs.getString(KEY_RECENT_LIST, "") ?: ""
+        if (raw.isBlank()) return emptyList()
+        return raw.split("|").filter { it.isNotBlank() }.distinct()
+    }
+
+    fun temporarilyAllowHomePkg(packageName: String) {
+        val until = System.currentTimeMillis() + 20_000L
+        prefs.edit()
+            .putString(KEY_TEMP_ALLOW_PKG, packageName)
+            .putLong(KEY_TEMP_ALLOW_UNTIL, until)
+            .apply()
+    }
+
+    fun clearTemporaryHomeAllow() {
+        prefs.edit()
+            .remove(KEY_TEMP_ALLOW_PKG)
+            .remove(KEY_TEMP_ALLOW_UNTIL)
+            .apply()
+    }
+
+    fun isTemporarilyAllowedHomePkg(packageName: String): Boolean {
+        val allowedPkg = prefs.getString(KEY_TEMP_ALLOW_PKG, null) ?: return false
+        val until = prefs.getLong(KEY_TEMP_ALLOW_UNTIL, 0L)
+        return allowedPkg == packageName && System.currentTimeMillis() < until
     }
 
     fun isAutoStartOnBoot(): Boolean {
@@ -64,9 +94,9 @@ class PrefsManager(context: Context) {
         if (prefs.getBoolean(KEY_INITIALIZED, false) || allApps.isEmpty()) return
 
         val priorityKeywords = listOf(
-            "youtube", "smarttube", "netflix", "toffee", "bioscope",
-            "chorki", "hoichoi", "kodi", "vlc", "mxtech", "chrome",
-            "vending", "file", "tv"
+            "youtube", "smarttube", "disney", "netflix", "vending",
+            "toffee", "bioscope", "prime", "kodi", "vlc", "mxtech",
+            "chrome", "file"
         )
 
         val picked = mutableListOf<String>()
@@ -78,15 +108,15 @@ class PrefsManager(context: Context) {
             }
             if (match != null) {
                 picked.add(match.packageName)
-                if (picked.size >= 6) break
+                if (picked.size >= 7) break
             }
         }
 
-        if (picked.size < 5) {
+        if (picked.size < 6) {
             for (app in allApps) {
                 if (!picked.contains(app.packageName)) {
                     picked.add(app.packageName)
-                    if (picked.size >= 5) break
+                    if (picked.size >= 6) break
                 }
             }
         }
@@ -97,8 +127,11 @@ class PrefsManager(context: Context) {
 
     companion object {
         private const val KEY_FAVORITES = "favorite_packages_ordered"
+        private const val KEY_RECENT_LIST = "recent_packages_ordered"
         private const val KEY_LAST_LAUNCHED = "last_launched_pkg"
         private const val KEY_INITIALIZED = "defaults_initialized"
         private const val KEY_AUTO_BOOT = "auto_start_on_boot"
+        private const val KEY_TEMP_ALLOW_PKG = "temp_allow_home_pkg"
+        private const val KEY_TEMP_ALLOW_UNTIL = "temp_allow_home_until"
     }
 }

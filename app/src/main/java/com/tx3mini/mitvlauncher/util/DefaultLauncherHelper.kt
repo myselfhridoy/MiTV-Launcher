@@ -13,10 +13,12 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
 import com.tx3mini.mitvlauncher.FakeHomeActivity
+import com.tx3mini.mitvlauncher.HomeInterceptorService
 import com.tx3mini.mitvlauncher.MainActivity
 import com.tx3mini.mitvlauncher.R
 import com.tx3mini.mitvlauncher.data.PrefsManager
@@ -25,6 +27,29 @@ object DefaultLauncherHelper {
 
     const val REQ_ROLE_HOME = 901
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    fun isAccessibilityLockEnabled(context: Context): Boolean {
+        return try {
+            val expected = ComponentName(context, HomeInterceptorService::class.java)
+            val enabledServices = Settings.Secure.getString(
+                context.contentResolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            ) ?: return false
+
+            val splitter = TextUtils.SimpleStringSplitter(':')
+            splitter.setString(enabledServices)
+            while (splitter.hasNext()) {
+                val item = splitter.next()
+                val cn = ComponentName.unflattenFromString(item)
+                if (cn != null && cn == expected) {
+                    return true
+                }
+            }
+            false
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     fun getCurrentDefaultHomePackage(context: Context): String? {
         return try {
@@ -43,6 +68,10 @@ object DefaultLauncherHelper {
 
     fun isDefaultLauncher(context: Context): Boolean {
         return getCurrentDefaultHomePackage(context) == context.packageName
+    }
+
+    fun isHomeFullySecured(context: Context): Boolean {
+        return isAccessibilityLockEnabled(context) || isDefaultLauncher(context)
     }
 
     fun ensureFakeHomeDisabled(context: Context) {
@@ -69,14 +98,17 @@ object DefaultLauncherHelper {
         dialog.setContentView(R.layout.dialog_default_launcher)
 
         val tvCurrentStatus: TextView = dialog.findViewById(R.id.tvCurrentHomeStatus)
+        val btnAccessibility: TextView = dialog.findViewById(R.id.btnEnableAccessibilityLock)
         val btnPopupChooser: TextView = dialog.findViewById(R.id.btnForceHomePopup)
         val btnClearOldDefault: TextView = dialog.findViewById(R.id.btnClearOldLauncher)
         val btnSystemHomeSettings: TextView = dialog.findViewById(R.id.btnOpenHomeSettings)
         val btnBootToggle: TextView = dialog.findViewById(R.id.btnToggleBootStart)
 
+        val accEnabled = isAccessibilityLockEnabled(activity)
+        val isSysDefault = isDefaultLauncher(activity)
         val currentPkg = getCurrentDefaultHomePackage(activity)
         val pm = activity.packageManager
-        val isAlreadyDefault = currentPkg == activity.packageName
+
         val hasOtherLockedDefault = currentPkg != null &&
             currentPkg != "android" &&
             !currentPkg.contains("ResolverActivity") &&
@@ -94,9 +126,27 @@ object DefaultLauncherHelper {
         }
 
         tvCurrentStatus.text = when {
-            isAlreadyDefault -> "Current Home: Mi TV Home (Active)"
-            currentLabel != null -> "Current Home: $currentLabel ($currentPkg)"
-            else -> "Current Home: Not locked yet — click below & choose Always"
+            accEnabled && isSysDefault ->
+                "Status: System Default + HOME Button Lock ACTIVE ✓"
+            accEnabled ->
+                "Status: HOME Button Lock (Accessibility) ACTIVE ✓"
+            isSysDefault ->
+                "Status: System Default Launcher ACTIVE ✓"
+            currentLabel != null ->
+                "TX3 Mini Stock Lock detected ($currentLabel) — Enable #1 below!"
+            else ->
+                "Tip: Enable #1 (Accessibility) so HOME button always opens this launcher!"
+        }
+
+        btnAccessibility.text = if (accEnabled) {
+            "1. HOME Button Lock (Accessibility): ACTIVE ✓"
+        } else {
+            "1. Enable HOME Button Lock (Accessibility) — Best!"
+        }
+
+        btnAccessibility.setOnClickListener {
+            dialog.dismiss()
+            openAccessibilitySettings(activity)
         }
 
         btnPopupChooser.setOnClickListener {
@@ -106,7 +156,7 @@ object DefaultLauncherHelper {
 
         if (hasOtherLockedDefault && currentPkg != null) {
             btnClearOldDefault.visibility = View.VISIBLE
-            btnClearOldDefault.text = "Clear Default of \"$currentLabel\" (App Info)"
+            btnClearOldDefault.text = "3. Clear Default of \"$currentLabel\""
             btnClearOldDefault.setOnClickListener {
                 dialog.dismiss()
                 openOldLauncherAppInfo(activity, currentPkg)
@@ -134,25 +184,50 @@ object DefaultLauncherHelper {
         }
 
         dialog.show()
-        btnPopupChooser.requestFocus()
+        btnAccessibility.requestFocus()
+    }
+
+    fun openAccessibilitySettings(activity: Activity) {
+        Toast.makeText(
+            activity,
+            "Open \"Android TV Home Button Lock\" and switch it ON!",
+            Toast.LENGTH_LONG
+        ).show()
+        val candidates = listOf(
+            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+            Intent().apply {
+                component = ComponentName(
+                    "com.android.tv.settings",
+                    "com.android.tv.settings.system.AccessibilityActivity"
+                )
+            },
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (intent in candidates) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (intent.resolveActivity(activity.packageManager) != null) {
+                    activity.startActivity(intent)
+                    return
+                }
+            } catch (_: Exception) {
+            }
+        }
     }
 
     fun triggerHomeChooserPopup(activity: Activity) {
-        // 1. Android 10+ (API 29+) official RoleManager prompt (isolated for Android 6/7 AOT!)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             if (Api29RoleHelper.requestHomeRole(activity)) {
                 return
             }
         }
 
-        // 2. Android 6.0 / 7.0 / 7.1.2 / 8.1 / 9.0 (TX3 Mini!)
         val currentPkg = getCurrentDefaultHomePackage(activity)
         val noDefaultLocked = currentPkg == null ||
             currentPkg == "android" ||
             currentPkg.contains("internal.app")
 
         if (noDefaultLocked) {
-            // Directly pop up Android's "Select a Home app -> Always" chooser!
             launchCleanHomeIntent(activity)
             return
         }
@@ -160,15 +235,12 @@ object DefaultLauncherHelper {
         if (currentPkg == activity.packageName) {
             Toast.makeText(
                 activity,
-                "Mi TV Home is already set as Default Launcher!",
+                "Already set as Default Launcher!",
                 Toast.LENGTH_SHORT
             ).show()
             return
         }
 
-        // 3. Another launcher is locked as "Always": use 2-phase FakeHomeActivity reset
-        // Phase A: Enable FakeHomeActivity & resolve HOME -> wipes old PreferredActivity in PMS
-        // Phase B: Disable FakeHomeActivity & re-launch HOME -> clean chooser with real launchers!
         try {
             val pm = activity.packageManager
             val fakeComp = ComponentName(activity, FakeHomeActivity::class.java)
@@ -192,7 +264,6 @@ object DefaultLauncherHelper {
                         PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                         PackageManager.DONT_KILL_APP
                     )
-                    // Close the temporary chooser that included FakeHomeActivity
                     val bringBack = Intent(activity, MainActivity::class.java).apply {
                         addFlags(
                             Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -202,7 +273,6 @@ object DefaultLauncherHelper {
                     }
                     activity.startActivity(bringBack)
 
-                    // Re-open clean chooser so "Always" saves permanently!
                     mainHandler.postDelayed({
                         launchCleanHomeIntent(activity)
                     }, 150L)
@@ -220,7 +290,7 @@ object DefaultLauncherHelper {
         try {
             Toast.makeText(
                 activity,
-                "Select \"Mi TV Home\" and tap \"Always\"",
+                "Select \"Android TV Home\" and tap \"Always\"",
                 Toast.LENGTH_LONG
             ).show()
             val homeIntent = Intent(Intent.ACTION_MAIN).apply {
@@ -237,7 +307,7 @@ object DefaultLauncherHelper {
         try {
             Toast.makeText(
                 activity,
-                "Click \"Open by default\" -> \"Clear defaults\", then press HOME button!",
+                "Click \"Open by default\" -> \"Clear defaults\", then press HOME!",
                 Toast.LENGTH_LONG
             ).show()
             val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
@@ -254,7 +324,6 @@ object DefaultLauncherHelper {
         val pm = activity.packageManager
         val candidates = ArrayList<Intent>()
 
-        // Tanix / TX3 Mini Dual-Launcher Home Picker packages if installed
         for (pkg in listOf("com.tanix.homepicker", "com.droidlogic.homepicker")) {
             pm.getLaunchIntentForPackage(pkg)?.let { candidates.add(it) }
         }
@@ -298,7 +367,7 @@ object DefaultLauncherHelper {
                     } else {
                         Toast.makeText(
                             activity,
-                            "Mi TV Home is already your Default Launcher!",
+                            "Already set as Default Launcher!",
                             Toast.LENGTH_SHORT
                         ).show()
                     }

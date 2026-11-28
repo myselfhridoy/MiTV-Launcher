@@ -7,8 +7,7 @@ import android.view.animation.DecelerateInterpolator
 
 /**
  * Zero-FBO, Zero-Shadow GPU Focus Scaler for Mali-450 (TX3 Mini).
- * Avoids clipToOutline offscreen render targets and translationZ dynamic 3D shadows
- * so scrolling & D-Pad transitions stay locked at 60 FPS.
+ * Supports Android TV style focused bottom caption reveal ("YouTube" under focused card).
  */
 object FocusAnimator {
 
@@ -16,13 +15,15 @@ object FocusAnimator {
 
     fun attachOnce(
         view: View,
-        focusScale: Float = 1.075f,
+        captionView: View? = null,
+        focusScale: Float = 1.09f,
         onMenuKey: (() -> Unit)? = null
     ) {
         view.setOnFocusChangeListener { v, hasFocus ->
             v.animate().cancel()
             if (hasFocus) {
                 (v.parent as? ViewGroup)?.invalidate()
+                ((v.parent as? ViewGroup)?.parent as? ViewGroup)?.invalidate()
             }
             val target = if (hasFocus) focusScale else 1.0f
             v.animate()
@@ -31,6 +32,11 @@ object FocusAnimator {
                 .setDuration(75L)
                 .setInterpolator(snappyInterpolator)
                 .start()
+
+            if (captionView != null) {
+                captionView.animate().cancel()
+                captionView.alpha = if (hasFocus) 1f else 0f
+            }
         }
 
         if (onMenuKey != null) {

@@ -30,13 +30,25 @@ class AppRepository(private val context: Context) {
     private val bannerBitmapCache = LruCache<String, Bitmap>(80)
     private val noBannerPackages = HashSet<String>()
 
-    private val studioPalettes = arrayOf(
-        intArrayOf(0xFF2B1D28.toInt(), 0xFF161C2A.toInt()), // Crimson Obsidian
-        intArrayOf(0xFF1B2A38.toInt(), 0xFF141C2B.toInt()), // Ocean Slate
-        intArrayOf(0xFF1E2B27.toInt(), 0xFF141D26.toInt()), // Emerald Night
-        intArrayOf(0xFF2B241B.toInt(), 0xFF171D2B.toInt()), // Mi Warm Amber
-        intArrayOf(0xFF231F36.toInt(), 0xFF141B29.toInt()), // Royal Indigo
-        intArrayOf(0xFF28202F.toInt(), 0xFF151C2A.toInt())  // Plum Graphite
+    // Crisp 16:9 Banner Fallback Palettes
+    private val bannerPalettes = arrayOf(
+        intArrayOf(0xFF28354A.toInt(), 0xFF192231.toInt()),
+        intArrayOf(0xFF3A2029.toInt(), 0xFF1E1722.toInt()),
+        intArrayOf(0xFF1A3A3A.toInt(), 0xFF142229.toInt()),
+        intArrayOf(0xFF2B2742.toInt(), 0xFF18192B.toInt()),
+        intArrayOf(0xFF382B1E.toInt(), 0xFF1E1B18.toInt()),
+        intArrayOf(0xFF1E3246.toInt(), 0xFF141E2B.toInt())
+    )
+
+    // Cinematic 2:3 Vertical Movie-Poster Palettes (Rows 2 & 3)
+    private val posterPalettes = arrayOf(
+        intArrayOf(0xFF1E3A5F.toInt(), 0xFF0F172A.toInt()), // Deep Cinema Blue
+        intArrayOf(0xFF4C1D24.toInt(), 0xFF181118.toInt()), // Velvet Crimson
+        intArrayOf(0xFF143D36.toInt(), 0xFF0D1B1E.toInt()), // Emerald Noir
+        intArrayOf(0xFF3B234A.toInt(), 0xFF151221.toInt()), // Cosmic Violet
+        intArrayOf(0xFF4A2C18.toInt(), 0xFF1A1412.toInt()), // Sunset Bronze
+        intArrayOf(0xFF233246.toInt(), 0xFF101622.toInt()), // Steel Slate
+        intArrayOf(0xFF3F1E36.toInt(), 0xFF16111C.toInt())  // Berry Poster
     )
 
     fun loadInstalledAppsAsync(
@@ -47,7 +59,6 @@ class AppRepository(private val context: Context) {
             val apps = queryAllLaunchableApps()
             mainHandler.post { onLoaded(apps) }
 
-            // Pre-decode & pre-round all icons + banners into RAM so scrolling is 0.02ms sync!
             var newlyDecoded = false
             for (app in apps) {
                 if (ensureVisualsCachedSync(app)) {
@@ -64,7 +75,6 @@ class AppRepository(private val context: Context) {
         val myPkg = context.packageName
         val map = LinkedHashMap<String, AppItem>()
 
-        // 1. Android TV Leanback apps (preferred for 16:9 TV banners)
         val leanbackIntent = Intent(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
         }
@@ -87,7 +97,6 @@ class AppRepository(private val context: Context) {
             )
         }
 
-        // 2. Standard Android apps (essential on TX3 Mini for sideloaded APKs)
         val standardIntent = Intent(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_LAUNCHER)
         }
@@ -113,6 +122,18 @@ class AppRepository(private val context: Context) {
         return map.values.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
     }
 
+    fun isMediaOrTvApp(app: AppItem): Boolean {
+        if (app.isLeanback) return true
+        val text = "${app.packageName} ${app.label}".lowercase()
+        val mediaWords = arrayOf(
+            "tv", "tube", "video", "movie", "film", "cinema", "netflix",
+            "toffee", "bioscope", "chorki", "hoichoi", "prime", "disney",
+            "kodi", "vlc", "player", "mxtech", "iptv", "stream", "music",
+            "spotify", "youtube", "cast", "plex", "jellyfin", "live"
+        )
+        return mediaWords.any { text.contains(it) }
+    }
+
     fun getCachedIconBitmap(packageName: String): Bitmap? = iconBitmapCache.get(packageName)
 
     fun getCachedBannerBitmap(packageName: String): Bitmap? = bannerBitmapCache.get(packageName)
@@ -122,8 +143,18 @@ class AppRepository(private val context: Context) {
     }
 
     fun getStudioColors(packageName: String): IntArray {
-        val idx = abs(packageName.hashCode()) % studioPalettes.size
-        return studioPalettes[idx]
+        val lower = packageName.lowercase()
+        return when {
+            lower.contains("netflix") -> intArrayOf(0xFF281215.toInt(), 0xFF140D10.toInt())
+            lower.contains("prime") || lower.contains("amazon") -> intArrayOf(0xFF0E79B2.toInt(), 0xFF0A4D78.toInt())
+            lower.contains("disney") -> intArrayOf(0xFF112454.toInt(), 0xFF0A1433.toInt())
+            else -> bannerPalettes[abs(packageName.hashCode()) % bannerPalettes.size]
+        }
+    }
+
+    fun getPosterColors(packageName: String): IntArray {
+        val idx = abs(packageName.hashCode() * 31) % posterPalettes.size
+        return posterPalettes[idx]
     }
 
     fun loadVisualsAsync(
@@ -191,7 +222,7 @@ class AppRepository(private val context: Context) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
             shader = BitmapShader(raw, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         }
-        val radius = 22f
+        val radius = 16f
         canvas.drawRoundRect(RectF(0f, 0f, outW.toFloat(), outH.toFloat()), radius, radius, paint)
         raw.recycle()
         return rounded
@@ -243,13 +274,16 @@ class AppRepository(private val context: Context) {
 
     fun launchApp(app: AppItem, prefs: PrefsManager) {
         try {
+            // Allow if user intentionally opens another launcher app from the drawer
+            prefs.temporarilyAllowHomePkg(app.packageName)
+            prefs.recordLaunchedPackage(app.packageName)
+
             val intent = pm.getLeanbackLaunchIntentForPackage(app.packageName)
                 ?: pm.getLaunchIntentForPackage(app.packageName)
                 ?: Intent(Intent.ACTION_MAIN).apply {
                     component = ComponentName(app.packageName, app.activityName)
                 }
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            prefs.setLastLaunchedPackage(app.packageName)
             context.startActivity(intent)
         } catch (_: Exception) {
             Toast.makeText(context, "Cannot open ${app.label}", Toast.LENGTH_SHORT).show()

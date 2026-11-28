@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="162dp"
+    android:layout_height="122dp"
+    android:layout_marginTop="4dp"
+    android:layout_marginEnd="14dp"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:gravity="center_horizontal"
+    android:orientation="vertical">
+
+    <!-- 16:9 App Banner Tile -->
+    <FrameLayout
+        android:id="@+id/cardRoot"
+        android:layout_width="162dp"
+        android:layout_height="92dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:foreground="@drawable/bg_poster_focus_border">
+
+        <ImageView
+            android:id="@+id/ivBanner"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitXY"
+            android:visibility="gone" />
+
+        <!-- Horizontal Logo + Name Studio Fallback (Looks like YouTube / Play Store cards!) -->
+        <LinearLayout
+            android:id="@+id/layoutIconFallback"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp">
+
+            <ImageView
+                android:id="@+id/ivIcon"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter" />
+
+            <TextView
+                android:id="@+id/tvInsideName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="2"
+                android:maxWidth="96dp"
+                android:textColor="#F8FAFC"
+                android:textSize="12.5sp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Bottom Caption visible ONLY when card is focused (Exact YouTube label behavior!) -->
+    <TextView
+        android:id="@+id/tvFocusedCaption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="7dp"
+        android:alpha="0"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:singleLine="true"
+        android:textColor="#F1F5F9"
+        android:textSize="12sp" />
+
+</LinearLayout>

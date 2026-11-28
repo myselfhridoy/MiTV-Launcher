@@ -1,232 +1,241 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/rootContainer"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootFrame"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_screen_patchwall"
     android:clipChildren="false"
-    android:clipToPadding="false"
-    android:orientation="vertical">
+    android:clipToPadding="false">
 
-    <!-- PatchWall Top Navigation Header -->
+    <!-- LAYER 1: Official Android TV Home Screen (Exact Tanix Screenshot Design) -->
     <LinearLayout
-        android:id="@+id/headerBar"
+        android:id="@+id/homeContainer"
         android:layout_width="match_parent"
-        android:layout_height="62dp"
+        android:layout_height="match_parent"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="28dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="28dp"
-        android:paddingBottom="6dp">
+        android:orientation="vertical">
 
-        <!-- Mi Orange Emblem -->
-        <TextView
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:background="@drawable/bg_mi_badge"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center"
-            android:text="Mi"
-            android:textColor="@color/focus_white"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tvBrand"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="9dp"
-            android:layout_marginEnd="18dp"
-            android:fontFamily="sans-serif-medium"
-            android:letterSpacing="0.03"
-            android:text="@string/brand_patchwall"
-            android:textColor="@color/text_primary"
-            android:textSize="16sp" />
-
-        <!-- Nav Tab: Home -->
-        <TextView
-            android:id="@+id/tabHome"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginEnd="8dp"
-            android:background="@drawable/bg_tab_selector"
-            android:clickable="true"
-            android:focusable="true"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center"
-            android:nextFocusLeft="@id/tabHome"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:text="@string/tab_home"
-            android:textColor="@color/text_primary"
-            android:textSize="14sp" />
-
-        <!-- Nav Tab: Apps -->
-        <TextView
-            android:id="@+id/tabApps"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginEnd="8dp"
-            android:background="@drawable/bg_tab_selector"
-            android:clickable="true"
-            android:focusable="true"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:text="@string/tab_apps"
-            android:textColor="@color/text_secondary"
-            android:textSize="14sp" />
-
-        <!-- Nav Tab: Favorites -->
-        <TextView
-            android:id="@+id/tabFavorites"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:background="@drawable/bg_tab_selector"
-            android:clickable="true"
-            android:focusable="true"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:text="@string/tab_favorites"
-            android:textColor="@color/text_secondary"
-            android:textSize="14sp" />
-
-        <View
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
-
-        <!-- Visible Mi-Orange Pill shown until Mi TV Home is set as Default Launcher -->
-        <TextView
-            android:id="@+id/btnSetDefault"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginEnd="10dp"
-            android:background="@drawable/bg_set_default_pill"
-            android:clickable="true"
-            android:focusable="true"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:text="@string/btn_set_default"
-            android:textColor="@color/focus_white"
-            android:textSize="12sp"
-            android:visibility="gone" />
-
-        <!-- TX3 Mini Live Free RAM / Quick Cleaner Pill -->
+        <!-- Top Bar: Assistant Dots + Search Hint on Left | Status + Gear + 15:07 Clock on Right -->
         <LinearLayout
-            android:id="@+id/btnRamBoost"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginEnd="10dp"
-            android:background="@drawable/bg_header_pill"
-            android:clickable="true"
-            android:focusable="true"
+            android:id="@+id/headerBar"
+            android:layout_width="match_parent"
+            android:layout_height="66dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingEnd="14dp">
+            android:paddingStart="38dp"
+            android:paddingTop="14dp"
+            android:paddingEnd="40dp"
+            android:paddingBottom="6dp">
 
-            <ImageView
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_bolt" />
+            <!-- Assistant Search Trigger -->
+            <LinearLayout
+                android:id="@+id/btnSearch"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:background="@drawable/bg_search_pill_focus"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:nextFocusLeft="@id/btnSearch"
+                android:orientation="horizontal"
+                android:paddingStart="10dp"
+                android:paddingEnd="18dp">
 
+                <ImageView
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_assistant_dots" />
+
+                <TextView
+                    android:id="@+id/tvSearchHint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:fontFamily="sans-serif"
+                    android:text="@string/search_hint"
+                    android:textColor="#9AA4B2"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <!-- Prominent Lock-Home Pill (Auto-hides once Accessibility or Default Home is ON) -->
             <TextView
-                android:id="@+id/tvRamInfo"
+                android:id="@+id/btnSetDefault"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginEnd="12dp"
+                android:background="@drawable/bg_set_default_pill"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:text="@string/btn_lock_home"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp" />
+
+            <!-- Status / RAM Clean Badge (Matches the circular (1) icon in the screenshot) -->
+            <FrameLayout
+                android:id="@+id/btnRamBoost"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_icon_circle_focus"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_notify_one" />
+            </FrameLayout>
+
+            <!-- Network Icon (Wi-Fi / LAN) -->
+            <FrameLayout
+                android:id="@+id/btnNetwork"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_icon_circle_focus"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:id="@+id/ivNetIcon"
+                    android:layout_width="19dp"
+                    android:layout_height="19dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_wifi" />
+            </FrameLayout>
+
+            <!-- Outline Gear Settings Icon -->
+            <FrameLayout
+                android:id="@+id/btnSettings"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="16dp"
+                android:background="@drawable/bg_icon_circle_focus"
+                android:clickable="true"
+                android:focusable="true"
+                android:nextFocusRight="@id/btnSettings">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_gear_outline" />
+            </FrameLayout>
+
+            <!-- Crisp 15:07 Style Clock -->
+            <TextClock
+                android:id="@+id/textClock"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
-                android:fontFamily="sans-serif-medium"
-                android:text="RAM"
-                android:textColor="@color/text_primary"
-                android:textSize="12sp" />
+                android:fontFamily="sans-serif-light"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:textColor="#CBD5E1"
+                android:textSize="20sp" />
         </LinearLayout>
 
-        <!-- Network Status Pill (Wi-Fi / LAN / Offline) -->
-        <LinearLayout
-            android:id="@+id/btnNetwork"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginEnd="10dp"
-            android:background="@drawable/bg_header_pill"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingEnd="14dp">
-
-            <ImageView
-                android:id="@+id/ivNetIcon"
-                android:layout_width="17dp"
-                android:layout_height="17dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_wifi" />
-
-            <TextView
-                android:id="@+id/tvNetLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:fontFamily="sans-serif-medium"
-                android:text="@string/net_wifi"
-                android:textColor="@color/text_primary"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <!-- System Settings Quick Pill -->
-        <FrameLayout
-            android:id="@+id/btnSettings"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:layout_marginEnd="16dp"
-            android:background="@drawable/bg_header_pill"
-            android:clickable="true"
-            android:focusable="true"
-            android:nextFocusRight="@id/btnSettings">
-
-            <ImageView
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:layout_gravity="center"
-                android:contentDescription="@string/card_settings_title"
-                android:src="@drawable/ic_settings" />
-        </FrameLayout>
-
-        <!-- Zero-CPU Native Clock -->
-        <TextClock
-            android:id="@+id/textClock"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-light"
-            android:format12Hour="hh:mm a"
-            android:format24Hour="HH:mm"
-            android:textColor="@color/text_primary"
-            android:textSize="20sp" />
+        <!-- Vertical Channel Stream (Row 1: Apps 16:9, Row 2: Media 2:3 Posters, Row 3: More Apps 2:3 Posters) -->
+        <com.tx3mini.mitvlauncher.ui.TvGridRecyclerView
+            android:id="@+id/rvChannels"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:paddingTop="8dp"
+            android:paddingBottom="36dp"
+            android:scrollbars="none" />
     </LinearLayout>
 
-    <!-- Sharp 60 FPS TV Stream / 5-Col App Grid -->
-    <com.tx3mini.mitvlauncher.ui.TvGridRecyclerView
-        android:id="@+id/rvMain"
+    <!-- LAYER 2: Fast Full-Screen All Apps Drawer Overlay (Opens when clicking Red "Apps" Circle) -->
+    <LinearLayout
+        android:id="@+id/appsDrawerOverlay"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="match_parent"
+        android:background="#F50B0E13"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:overScrollMode="never"
-        android:paddingStart="22dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="22dp"
-        android:paddingBottom="32dp"
-        android:scrollbars="none" />
+        android:orientation="vertical"
+        android:visibility="gone">
 
-</LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="28dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="32dp">
+
+            <TextView
+                android:id="@+id/btnCloseDrawer"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_header_pill"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="@string/drawer_back_home"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/tvDrawerTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/drawer_all_apps"
+                android:textColor="#F8FAFC"
+                android:textSize="17sp" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/hint_long_press"
+                android:textColor="#64748B"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <com.tx3mini.mitvlauncher.ui.TvGridRecyclerView
+            android:id="@+id/rvAllAppsGrid"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:paddingStart="22dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="22dp"
+            android:paddingBottom="32dp"
+            android:scrollbars="none" />
+    </LinearLayout>
+
+</FrameLayout>

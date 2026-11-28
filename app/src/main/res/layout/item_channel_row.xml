@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="10dp"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:gravity="top"
+    android:orientation="horizontal"
+    android:paddingStart="24dp">
+
+    <!-- Left Channel Badge (Circular Red "Apps" or White "Play Movies & TV" Icon + Label) -->
+    <LinearLayout
+        android:layout_width="108dp"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingTop="18dp">
+
+        <FrameLayout
+            android:id="@+id/btnChannelCircle"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:background="@drawable/bg_red_circle_selector"
+            android:clickable="true"
+            android:focusable="true">
+
+            <ImageView
+                android:id="@+id/ivChannelGlyph"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_grid_3x3_white" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/tvChannelLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:singleLine="true"
+            android:text="@string/row_apps"
+            android:textColor="#CBD5E1"
+            android:textSize="11.5sp" />
+    </LinearLayout>
+
+    <!-- Horizontal Cards Strip -->
+    <com.tx3mini.mitvlauncher.ui.TvHorizontalRecyclerView
+        android:id="@+id/rvRowItems"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:paddingStart="12dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="36dp"
+        android:paddingBottom="4dp"
+        android:scrollbars="none" />
+
+</LinearLayout>

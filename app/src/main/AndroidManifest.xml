@@ -50,14 +50,14 @@
             android:launchMode="singleTask"
             android:stateNotNeeded="true">
 
-            <!-- 1. Pure Home Screen Replacement Filter (Required clean for Android & TX3 Mini) -->
+            <!-- 1. Pure Home Screen Replacement Filter -->
             <intent-filter android:priority="2">
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
-            <!-- 2. Android TV / IoT Home Filter (Used by some ATV ROMs) -->
+            <!-- 2. Android TV / IoT Home Filter -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.IOT_LAUNCHER" />
@@ -90,6 +90,21 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- Accessibility Home-Button Interceptor for Firmware-Locked TX3 Mini Boxes -->
+        <service
+            android:name=".HomeInterceptorService"
+            android:enabled="true"
+            android:exported="true"
+            android:label="@string/accessibility_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
 
         <!-- Auto-launch receiver on TV Box power-on -->
         <receiver
